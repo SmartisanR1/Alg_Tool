@@ -42,19 +42,19 @@ public sealed class ToolGroupPage : Page
 
     private FrameworkElement Build()
     {
-        var root = new Grid { Margin = new Thickness(24, 14, 24, 16) };
+        var root = new Grid { Margin = new Thickness(16, 10, 16, 12) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        var header = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 14) };
-        header.Children.Add(Ui.Title(_group.Title, 24));
+        var header = new StackPanel { Spacing = 3, Margin = new Thickness(0, 0, 0, 8) };
+        header.Children.Add(Ui.Title(_group.Title, 18));
         header.Children.Add(Ui.Subtitle(_group.Description));
         header.Children.Add(Ui.Hint($"共 {_tools.Count} 个工具 · Ctrl+Enter 执行 · 结果可复制或保存"));
         Grid.SetRow(header, 0);
         root.Children.Add(header);
 
-        var body = new Grid { ColumnSpacing = 18 };
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(232) });
+        var body = new Grid { ColumnSpacing = 12 };
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(body, 1);
         root.Children.Add(body);
@@ -77,10 +77,9 @@ public sealed class ToolGroupPage : Page
         body.Children.Add(left);
 
         // ── 右侧工具面板 ──
-        _host.Spacing = 16;
-        _host.MaxWidth = 980;
-        _host.HorizontalAlignment = HorizontalAlignment.Left;
-        _host.Margin = new Thickness(0, 0, 0, 24);
+        _host.Spacing = 10;
+        _host.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _host.Margin = new Thickness(0, 0, 0, 16);
 
         _scroll.Content = _host;
         _scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;

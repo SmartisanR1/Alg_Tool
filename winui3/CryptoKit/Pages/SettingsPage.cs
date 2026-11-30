@@ -53,10 +53,9 @@ public sealed class SettingsPage : Page
     {
         var root = new StackPanel
         {
-            Spacing = 16,
-            Margin = new Thickness(28, 18, 28, 28),
-            MaxWidth = 1080,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            Spacing = 10,
+            Margin = new Thickness(16, 10, 16, 16),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
         root.Children.Add(Ui.Title("设置 · 关于", 24));
@@ -77,7 +76,7 @@ public sealed class SettingsPage : Page
         sp.Children.Add(new TextBlock
         {
             Text = "引擎状态",
-            FontSize = 16,
+            FontSize = 14,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(_engineState);
@@ -94,7 +93,7 @@ public sealed class SettingsPage : Page
         sp.Children.Add(new TextBlock
         {
             Text = "版本",
-            FontSize = 16,
+            FontSize = 14,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(new TextBlock
@@ -113,7 +112,7 @@ public sealed class SettingsPage : Page
         sp.Children.Add(new TextBlock
         {
             Text = "调用日志",
-            FontSize = 16,
+            FontSize = 14,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(Ui.Subtitle("最近 200 次调用（仅方法、耗时、成败；不含密钥与请求内容）。"));
@@ -135,7 +134,7 @@ public sealed class SettingsPage : Page
         sp.Children.Add(new TextBlock
         {
             Text = "外观",
-            FontSize = 16,
+            FontSize = 14,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(Ui.Subtitle("跟随系统 / 浅色 / 深色；也可点击标题栏右侧的主题按钮。"));
@@ -149,7 +148,7 @@ public sealed class SettingsPage : Page
         sp.Children.Add(new TextBlock
         {
             Text = "安全说明",
-            FontSize = 16,
+            FontSize = 14,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(Ui.Subtitle(
@@ -167,7 +166,7 @@ public sealed class SettingsPage : Page
         sp.Children.Add(new TextBlock
         {
             Text = "相关文件",
-            FontSize = 16,
+            FontSize = 14,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(Ui.Hint(_settings.SettingsPath));

@@ -56,6 +56,14 @@ jobs:
       - name: 编译 C# WinUI3 前端
         run: dotnet publish winui3/CryptoKit/CryptoKit.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -o publish
 
+      # 只保留中英文资源目录，避免发布包里带十几种语言
+      - name: 裁剪多余语言资源
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path publish -Directory | Where-Object {
+            $_.Name -match '^[a-z]{2}(-[A-Za-z]+)?$' -and $_.Name -notin @('en', 'en-US', 'zh-Hans', 'zh-CN')
+          } | Remove-Item -Recurse -Force
+
       # Go 密码引擎（纯静态，无 cgo、无运行时依赖）
       - name: 编译 Go 密码引擎
         shell: bash

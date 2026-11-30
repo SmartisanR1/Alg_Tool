@@ -78,8 +78,8 @@ public sealed partial class MainWindow : Window
             try
             {
                 var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
-                w = Math.Min(Math.Max(w, 1080), work.Width);
-                h = Math.Min(Math.Max(h, 640), work.Height);
+                w = Math.Min(Math.Max(w, 900), work.Width);
+                h = Math.Min(Math.Max(h, 560), work.Height);
             }
             catch { /* 忽略：钳制失败则按原尺寸 */ }
             if (w > 0 && h > 0)

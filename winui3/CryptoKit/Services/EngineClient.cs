@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 
 namespace CryptoKit.Services;
@@ -57,6 +58,11 @@ public sealed class EngineClient : IDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             CreateNoWindow = true,
+            // 关键：.NET 默认用系统 ANSI 代码页（中文 Windows 为 GBK）读写子进程管道，
+            // 而 Go 引擎输出 UTF-8，中文错误/结果会乱码。必须显式指定无 BOM 的 UTF-8。
+            StandardInputEncoding = new UTF8Encoding(false),
+            StandardOutputEncoding = new UTF8Encoding(false),
+            StandardErrorEncoding = new UTF8Encoding(false),
         };
 
         var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };

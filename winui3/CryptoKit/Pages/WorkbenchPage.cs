@@ -33,10 +33,9 @@ public sealed class WorkbenchPage : Page
     {
         var root = new StackPanel
         {
-            Spacing = 18,
-            Margin = new Thickness(28, 18, 28, 28),
-            MaxWidth = 1180,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            Spacing = 10,
+            Margin = new Thickness(16, 10, 16, 16),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
         root.Children.Add(BuildHero());
@@ -61,13 +60,13 @@ public sealed class WorkbenchPage : Page
         sp.Children.Add(new TextBlock
         {
             Text = "CryptoKit",
-            FontSize = 34,
+            FontSize = 24,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(new TextBlock
         {
             Text = "本地密码算法工具箱 · 国密 / 国际 / 后量子 / 金融密码",
-            FontSize = 15,
+            FontSize = 12,
             Opacity = 0.7,
             TextWrapping = TextWrapping.Wrap,
         });
@@ -78,7 +77,7 @@ public sealed class WorkbenchPage : Page
         badges.Children.Add(Badge($"{ToolCatalog.All.Length} 个工具入口"));
         sp.Children.Add(badges);
 
-        return Ui.Card(sp, 24);
+        return Ui.Card(sp, 14);
     }
 
     private static Border Badge(string text)
@@ -93,7 +92,7 @@ public sealed class WorkbenchPage : Page
     private FrameworkElement BuildEngineCard()
     {
         var sp = Ui.Stack(8);
-        sp.Children.Add(new TextBlock { Text = "引擎状态", FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        sp.Children.Add(new TextBlock { Text = "引擎状态", FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         sp.Children.Add(_engineState);
         sp.Children.Add(_engineDetail);
 
@@ -139,7 +138,7 @@ public sealed class WorkbenchPage : Page
     private FrameworkElement BuildQuickTools()
     {
         var sp = Ui.Stack(10);
-        sp.Children.Add(new TextBlock { Text = "常用工具", FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        sp.Children.Add(new TextBlock { Text = "常用工具", FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var method in new[] { "Hash", "AESEncrypt", "SM2Sign", "SM4Encrypt", "MLKEMKeyGen", "GenerateRandom", "TLSConnect", "GeneratePINBlock" })
@@ -164,7 +163,7 @@ public sealed class WorkbenchPage : Page
     private FrameworkElement BuildGroups()
     {
         var sp = Ui.Stack(10);
-        sp.Children.Add(new TextBlock { Text = "算法分组", FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        sp.Children.Add(new TextBlock { Text = "算法分组", FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
 
         var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

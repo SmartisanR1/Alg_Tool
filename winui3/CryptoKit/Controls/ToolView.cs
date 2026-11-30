@@ -36,7 +36,7 @@ public sealed class ToolView : StackPanel
         _spec = spec;
         _engine = engine;
         _sendTo = sendTo;
-        Spacing = 14;
+        Spacing = 10;
 
         _runButton = Ui.Button("执行", OnRunClick, accent: true);
         AutomationProperties.SetName(_runButton, $"执行 {_spec.Title}");
@@ -77,10 +77,10 @@ public sealed class ToolView : StackPanel
 
     private FrameworkElement BuildFormCard()
     {
-        var form = Ui.Stack(14);
+        var form = Ui.Stack(10);
 
         var head = new StackPanel { Spacing = 4 };
-        head.Children.Add(Ui.Title(_spec.Title, 18));
+        head.Children.Add(Ui.Title(_spec.Title, 15));
         head.Children.Add(new TextBlock
         {
             Text = _spec.Method,
@@ -125,7 +125,7 @@ public sealed class ToolView : StackPanel
 
     private FrameworkElement BuildResultCard()
     {
-        var body = Ui.Stack(10);
+        var body = Ui.Stack(8);
 
         var save = Ui.Button("保存 JSON", OnSaveResult);
         save.FontSize = 12;
@@ -135,7 +135,7 @@ public sealed class ToolView : StackPanel
 
         var actions = Ui.ButtonRow(Ui.CopyButton(() => _lastResultJson, "复制 JSON"), save, BuildSendButton());
         var header = Ui.Row(
-            new TextBlock { Text = "结果", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+            new TextBlock { Text = "结果", FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
             actions);
 
         body.Children.Add(header);

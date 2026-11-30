@@ -13,11 +13,11 @@ public sealed class AppSettings
     private const string FileName = "settings.json";
 
     public ElementTheme Theme { get; set; } = ElementTheme.Default;
-    public double WindowWidth { get; set; } = 1440;
-    public double WindowHeight { get; set; } = 900;
+    public double WindowWidth { get; set; } = 1180;
+    public double WindowHeight { get; set; } = 760;
 
-    /// <summary>窗口是否最大化。默认 true：首次启动即以最大化铺满屏幕，之后记住用户的选择。</summary>
-    public bool IsMaximized { get; set; } = true;
+    /// <summary>窗口是否最大化。默认 false：轻量工具默认以适中尺寸启动，不遮挡整个桌面。</summary>
+    public bool IsMaximized { get; set; } = false;
 
     /// <summary>最近使用的工具方法名（仅方法名，不保存任何输入或密钥）。</summary>
     public List<string> RecentTools { get; set; } = new();
@@ -38,8 +38,8 @@ public sealed class AppSettings
             var data = JsonSerializer.Deserialize<AppSettings>(json);
             if (data is null) return;
             Theme = data.Theme;
-            WindowWidth = data.WindowWidth > 0 ? data.WindowWidth : 1440;
-            WindowHeight = data.WindowHeight > 0 ? data.WindowHeight : 900;
+            WindowWidth = data.WindowWidth > 0 ? data.WindowWidth : 1180;
+            WindowHeight = data.WindowHeight > 0 ? data.WindowHeight : 760;
             IsMaximized = data.IsMaximized;
             RecentTools = data.RecentTools ?? new();
         }

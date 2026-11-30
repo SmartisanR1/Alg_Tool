@@ -19,7 +19,7 @@ public static class Ui
     private static readonly SolidColorBrush SubtleBg = new(Windows.UI.Color.FromArgb(10, 128, 128, 128));
 
     // ── 文本 ──────────────────────────────────────────────────────────
-    public static TextBlock Text(string text, double size = 14, bool secondary = false, bool wrap = false)
+    public static TextBlock Text(string text, double size = 12, bool secondary = false, bool wrap = false)
     {
         var tb = new TextBlock
         {
@@ -31,34 +31,34 @@ public static class Ui
         return tb;
     }
 
-    public static TextBlock Title(string text, double size = 22)
+    public static TextBlock Title(string text, double size = 18)
         => new() { Text = text, FontSize = size, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
 
     public static TextBlock Subtitle(string text)
-        => new() { Text = text, FontSize = 13, Opacity = 0.66, TextWrapping = TextWrapping.Wrap };
+        => new() { Text = text, FontSize = 12, Opacity = 0.66, TextWrapping = TextWrapping.Wrap };
 
     public static TextBlock Hint(string text)
-        => new() { Text = text, FontSize = 11, Opacity = 0.5, TextWrapping = TextWrapping.Wrap };
+        => new() { Text = text, FontSize = 10, Opacity = 0.5, TextWrapping = TextWrapping.Wrap };
 
     public static FontIcon Icon(string glyph, double size = 16)
         => new() { Glyph = glyph, FontFamily = IconFont, FontSize = size };
 
     // ── 容器 ──────────────────────────────────────────────────────────
-    public static StackPanel Stack(double spacing = 8)
+    public static StackPanel Stack(double spacing = 6)
         => new() { Spacing = spacing };
 
-    public static Border Card(UIElement child, double padding = 18)
+    public static Border Card(UIElement child, double padding = 12)
         => new()
         {
             Background = CardBg,
             BorderBrush = CardLine,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(8),
             Padding = new Thickness(padding),
             Child = child,
         };
 
-    public static Border Subtle(UIElement child, double padding = 10)
+    public static Border Subtle(UIElement child, double padding = 8)
         => new()
         {
             Background = SubtleBg,
@@ -84,7 +84,7 @@ public static class Ui
         var b = new Button
         {
             Content = text,
-            MinWidth = 92,
+            MinWidth = 72,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         if (accent)
@@ -115,8 +115,8 @@ public static class Ui
         var b = new Button
         {
             Content = label,
-            FontSize = 12,
-            Padding = new Thickness(10, 4, 10, 4),
+            FontSize = 11,
+            Padding = new Thickness(8, 3, 8, 3),
             MinWidth = 0,
         };
 
@@ -153,13 +153,13 @@ public static class Ui
         {
             tb.AcceptsReturn = true;
             tb.TextWrapping = TextWrapping.Wrap;
-            tb.MinHeight = 40 + rows * 18;
-            tb.MaxHeight = 320;
+            tb.MinHeight = 28 + rows * 15;
+            tb.MaxHeight = 200;
         }
         if (mono)
         {
             tb.FontFamily = Mono;
-            tb.FontSize = 13;
+            tb.FontSize = 12;
         }
         tb.IsSpellCheckEnabled = false;
         tb.IsTextPredictionEnabled = false;
@@ -169,7 +169,7 @@ public static class Ui
     /// <summary>标签 + 控件 + 提示的纵向组合。</summary>
     public static StackPanel Field(string label, UIElement control, string hint = "")
     {
-        var sp = Stack(5);
+        var sp = Stack(4);
         sp.Children.Add(new TextBlock { Text = label, FontSize = 12, Opacity = 0.7 });
         sp.Children.Add(control);
         if (!string.IsNullOrEmpty(hint))
@@ -192,7 +192,7 @@ public static class Ui
     /// <summary>横向按钮组。</summary>
     public static StackPanel ButtonRow(params UIElement[] items)
     {
-        var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var item in items) sp.Children.Add(item);
         return sp;
     }

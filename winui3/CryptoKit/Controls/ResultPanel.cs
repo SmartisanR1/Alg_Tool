@@ -104,7 +104,7 @@ public sealed class ResultPanel : StackPanel
 
     public ResultPanel()
     {
-        Spacing = 8;
+        Spacing = 6;
     }
 
     public void Clear() => Children.Clear();
@@ -205,7 +205,7 @@ public sealed class ResultPanel : StackPanel
         head.Children.Add(copy);
         box.Children.Add(head);
 
-        var preview = value.Length > 4000
+        var preview = value.Length > 2000
             ? value[..4000] + "\n…（已截断，完整内容请点「复制」）"
             : value;
 
@@ -213,7 +213,7 @@ public sealed class ResultPanel : StackPanel
         var text = Ui.Box(preview, multiline: true, rows: lines, mono: true);
         text.IsReadOnly = true;
         text.MinHeight = 34;
-        text.MaxHeight = 200;
+        text.MaxHeight = 140;
         box.Children.Add(text);
 
         Children.Add(Ui.Subtle(box));

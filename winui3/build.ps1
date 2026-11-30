@@ -36,6 +36,12 @@ $platform = if ($Runtime -like "*arm64*") { "ARM64" } elseif ($Runtime -like "*x
 dotnet publish $proj -c $Configuration -r $Runtime "-p:Platform=$platform" --self-contained true -o $out
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish 失败" }
 
+# Windows App SDK 会附带十几种语言的资源目录。本工具只需中英文，
+# 按 BCP-47 目录名过滤，保留 en/en-US/zh-Hans/zh-CN，其余删除。
+Get-ChildItem -Path $out -Directory | Where-Object {
+    $_.Name -match '^[a-z]{2}(-[A-Za-z]+)?$' -and $_.Name -notin @('en', 'en-US', 'zh-Hans', 'zh-CN')
+} | Remove-Item -Recurse -Force
+
 # 2. 编译 Go 密码引擎（纯静态，无 cgo，无运行时依赖）
 Write-Host "==> 编译 Go 密码引擎 ($Runtime) ..."
 $env:CGO_ENABLED = "0"

@@ -5,11 +5,11 @@
 
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="48"/>
+            <RowDefinition Height="40"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 自定义标题栏（延伸到标题栏区域，让 Mica 覆盖整窗） -->
+        <!-- 自定义标题栏（延伸到标题栏区域，让 Mica 覆盖整窗），轻量紧凑 -->
         <Grid x:Name="AppTitleBar" Grid.Row="0" Background="Transparent">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -17,25 +17,28 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0" Spacing="10">
-                <Border Width="28" Height="28" CornerRadius="7" Background="{ThemeResource AccentFillColorDefaultBrush}">
-                    <FontIcon Glyph="&#xE7BA;" FontFamily="Segoe MDL2 Assets" Foreground="White" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" Spacing="8">
+                <!-- E72E = Segoe MDL2 锁形图标；前景用主题画刷，深浅色都清晰 -->
+                <Border Width="22" Height="22" CornerRadius="5" Background="{ThemeResource AccentFillColorDefaultBrush}">
+                    <FontIcon Glyph="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                              Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel Spacing="0">
-                    <TextBlock Text="CryptoKit" FontSize="14" FontWeight="SemiBold"/>
-                    <TextBlock Text="本地密码工具箱" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock Text="CryptoKit" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="本地密码工具箱" FontSize="9" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                 </StackPanel>
             </StackPanel>
 
-            <!-- 全局工具搜索（Ctrl+K）。菜单项由代码按 ToolCatalog 分组生成，
-                 XAML 只放这一个固定控件，避免分组增减时改两处。 -->
+            <!-- 全局工具搜索（Ctrl+K）。菜单项由代码按 ToolCatalog 分组生成 -->
             <AutoSuggestBox x:Name="ToolSearch"
                             Grid.Column="1"
-                            Width="380"
-                            Height="30"
+                            Width="300"
+                            Height="26"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             PlaceholderText="搜索工具（Ctrl+K）"
+                            FontSize="12"
                             TextMemberPath="Title"
                             DisplayMemberPath="Title"
                             UpdateTextOnSelect="False"
@@ -46,14 +49,14 @@
                     VerticalAlignment="Center"
                     Background="Transparent"
                     BorderThickness="0"
-                    Padding="8"
+                    Padding="6"
                     Click="OnThemeClick"
                     ToolTipService.ToolTip="切换主题（跟随系统 / 浅色 / 深色）">
-                <FontIcon Glyph="&#xE706;" FontFamily="Segoe MDL2 Assets" Width="16" Height="16"/>
+                <FontIcon Glyph="&#xE706;" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="14" Height="14"/>
             </Button>
         </Grid>
 
-        <!-- 主导航：Left 侧栏模式，8 个功能项竖向排列、永不出现在溢出菜单里 -->
+        <!-- 导航项在 MainWindow.BuildNavigation() 中按 ToolCatalog.Groups 生成 -->
         <NavigationView
             x:Name="NavView"
             Grid.Row="1"
@@ -62,12 +65,9 @@
             PaneDisplayMode="Left"
             IsPaneToggleButtonVisible="True"
             IsPaneOpen="True"
-            OpenPaneLength="212"
+            OpenPaneLength="176"
             AlwaysShowHeader="False"
             SelectionChanged="OnNavSelectionChanged">
-
-            <!-- 导航项在 MainWindow.BuildNavigation() 中按 ToolCatalog.Groups 生成，
-                 图标统一用 FontIcon + MDL2 字形码（避免 Symbol 枚举的 XAML 解析问题）。 -->
 
             <Frame x:Name="ContentFrame"/>
         </NavigationView>
