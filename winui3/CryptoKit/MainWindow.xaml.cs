@@ -96,8 +96,8 @@ public sealed partial class MainWindow : Window
         WireSearch();
         WireShortcuts();
 
-        // 无首页：直接打开最高频的哈希工具，减少一次无意义点击
-        Navigate("hash");
+        // 无首页：默认打开报文收发（常用调试入口）
+        Navigate("packet");
     }
 
     // ── 导航 ──────────────────────────────────────────────────────────
@@ -106,6 +106,10 @@ public sealed partial class MainWindow : Window
     {
         NavView.MenuItems.Clear();
         NavView.FooterMenuItems.Clear();
+
+        // 置顶常用入口：报文收发（启动默认打开）
+        NavView.MenuItems.Add(NavItem("报文收发", "packet", "\uE774"));
+        NavView.MenuItems.Add(new NavigationViewItemSeparator());
 
         foreach (var group in ToolCatalog.Groups)
             NavView.MenuItems.Add(NavItem(group.Title, group.Tag, group.Glyph));
@@ -137,12 +141,21 @@ public sealed partial class MainWindow : Window
         }
 
         ContentFrame.Content = page;
+
+        // 置顶「报文收发」：network 分组页创建后，直接选中 SendPacket 工具
+        if (tag == "packet" && page is ToolGroupPage groupPage)
+        {
+            var spec = ToolCatalog.Find("SendPacket");
+            if (spec is not null) groupPage.SelectTool(spec);
+        }
+
         SyncNavSelection(tag);
     }
 
     private object CreatePage(string tag) => tag switch
     {
         "settings" => new SettingsPage(_engine, _settings, CycleTheme),
+        "packet" => new ToolGroupPage(ToolCatalog.Group("network"), _engine, _settings, SendTo),
         _ when ToolCatalog.Groups.Any(g => g.Tag == tag)
             => new ToolGroupPage(ToolCatalog.Group(tag), _engine, _settings, SendTo),
         _ => new PlaceholderPage(TitleFor(tag)),
