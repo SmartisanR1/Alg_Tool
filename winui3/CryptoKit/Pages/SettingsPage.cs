@@ -10,6 +10,7 @@ namespace CryptoKit.Pages;
 /// <summary>
 /// 设置 · 关于：引擎状态与重启、调用日志、版本信息、主题、安全说明与相关文件。
 /// 日志只记录方法名/耗时/成败，不记录任何请求体或密钥。
+/// 版式沿用工具页：页面标题 → 分组标题 → 设置卡片。
 /// </summary>
 public sealed class SettingsPage : Page
 {
@@ -29,9 +30,9 @@ public sealed class SettingsPage : Page
         _settings = settings;
         _cycleTheme = cycleTheme;
 
-        _engineState = Ui.Subtitle("检测中…");
+        _engineState = Ui.Text("检测中…", 14);
         _engineDetail = Ui.Hint("");
-        _versionInfo = Ui.Subtitle("");
+        _versionInfo = Ui.Hint("");
         _notice = new InfoBar
         {
             IsOpen = false,
@@ -42,6 +43,7 @@ public sealed class SettingsPage : Page
         Content = new ScrollViewer
         {
             Content = Build(),
+            Padding = new Thickness(32, 18, 32, 32),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
@@ -53,127 +55,92 @@ public sealed class SettingsPage : Page
     {
         var root = new StackPanel
         {
-            Spacing = 10,
-            Margin = new Thickness(16, 10, 16, 16),
+            Spacing = 18,
+            MaxWidth = 1280,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
-        root.Children.Add(Ui.Title("设置 · 关于", 24));
-        root.Children.Add(BuildEngineCard());
-        root.Children.Add(BuildVersionCard());
-        root.Children.Add(BuildLogCard());
-        root.Children.Add(BuildAppearanceCard());
-        root.Children.Add(BuildSecurityCard());
-        root.Children.Add(BuildFilesCard());
+        var head = new StackPanel { Spacing = 6 };
+        head.Children.Add(Ui.PageHeader(
+            "设置 · 关于",
+            "CryptoKit 1.0.0 · WinUI3 前端 + Go 独立引擎。所有计算都在本机完成，密钥不落盘、不出网。",
+            "\uE713"));
+        root.Children.Add(head);
+
+        root.Children.Add(BuildGroup("运行状态", BuildEngineCard()));
+        root.Children.Add(BuildGroup("调用日志", BuildLogCard()));
+        root.Children.Add(BuildGroup("外观", BuildAppearanceRow()));
+        root.Children.Add(BuildGroup("安全说明", BuildSecurityCard()));
+        root.Children.Add(BuildGroup("相关文件", BuildFilesRow()));
         root.Children.Add(_notice);
 
         return root;
     }
 
+    private static FrameworkElement BuildGroup(string title, UIElement content)
+    {
+        var sp = new StackPanel { Spacing = 8 };
+        sp.Children.Add(Ui.SectionHeader(title));
+        sp.Children.Add(content);
+        return sp;
+    }
+
     private FrameworkElement BuildEngineCard()
     {
-        var sp = Ui.Stack(8);
-        sp.Children.Add(new TextBlock
-        {
-            Text = "引擎状态",
-            FontSize = 14,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        });
+        var sp = new StackPanel { Spacing = 6 };
         sp.Children.Add(_engineState);
         sp.Children.Add(_engineDetail);
+        sp.Children.Add(_versionInfo);
+        sp.Children.Add(Spacer(4));
         sp.Children.Add(Ui.ButtonRow(
             Ui.Button("重新检测", (_, __) => _ = RefreshAsync()),
             Ui.Button("重启引擎", OnRestart)));
         return Ui.Card(sp);
     }
 
-    private FrameworkElement BuildVersionCard()
-    {
-        var sp = Ui.Stack(6);
-        sp.Children.Add(new TextBlock
-        {
-            Text = "版本",
-            FontSize = 14,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        });
-        sp.Children.Add(new TextBlock
-        {
-            Text = "CryptoKit 1.0.0 · WinUI3 前端 + Go 独立引擎",
-            FontSize = 13,
-            Opacity = 0.7,
-        });
-        sp.Children.Add(_versionInfo);
-        return Ui.Card(sp);
-    }
+    private static FrameworkElement Spacer(double height) => new Border { Height = height };
 
     private FrameworkElement BuildLogCard()
     {
-        var sp = Ui.Stack(10);
-        sp.Children.Add(new TextBlock
-        {
-            Text = "调用日志",
-            FontSize = 14,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        });
-        sp.Children.Add(Ui.Subtitle("最近 200 次调用（仅方法、耗时、成败；不含密钥与请求内容）。"));
+        var sp = new StackPanel { Spacing = 10 };
+        sp.Children.Add(Ui.Subtitle("最近 200 次调用，仅记录方法、耗时与成败，不含密钥与请求内容。"));
 
-        _logList.MaxHeight = 320;
+        _logList.MaxHeight = 300;
         _logList.SelectionMode = ListViewSelectionMode.None;
+        _logList.FontSize = 12;
         sp.Children.Add(_logList);
 
         sp.Children.Add(Ui.ButtonRow(
-            Ui.Button("刷新", (_, __) => RefreshLog()),
-            Ui.Button("清空", OnClearLog),
-            Ui.Button("导出 TXT", OnExportLog)));
+            Ui.LinkButton("刷新", (_, __) => RefreshLog()),
+            Ui.LinkButton("清空", OnClearLog),
+            Ui.LinkButton("导出 TXT", OnExportLog)));
         return Ui.Card(sp);
     }
 
-    private FrameworkElement BuildAppearanceCard()
+    private FrameworkElement BuildAppearanceRow()
     {
-        var sp = Ui.Stack(8);
-        sp.Children.Add(new TextBlock
-        {
-            Text = "外观",
-            FontSize = 14,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        });
-        sp.Children.Add(Ui.Subtitle("跟随系统 / 浅色 / 深色；也可点击标题栏右侧的主题按钮。"));
-        sp.Children.Add(Ui.Button("切换主题", (_, __) => _cycleTheme()));
-        return Ui.Card(sp);
+        var button = Ui.Button("切换主题", (_, __) => _cycleTheme());
+        return Ui.SettingRow("主题", "跟随系统 / 浅色 / 深色；也可点标题栏右侧的主题按钮。", button);
     }
 
     private FrameworkElement BuildSecurityCard()
     {
-        var sp = Ui.Stack(6);
-        sp.Children.Add(new TextBlock
-        {
-            Text = "安全说明",
-            FontSize = 14,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        });
-        sp.Children.Add(Ui.Subtitle(
+        var sp = new StackPanel { Spacing = 8 };
+        sp.Children.Add(Ui.Text(
             "所有计算在本机完成，密钥、口令与明文只在内存中处理，不上传网络；" +
-            "程序不持久化任何私钥或会话密钥，关闭窗口即结束引擎进程。"));
-        sp.Children.Add(Ui.Subtitle(
+            "程序不持久化任何私钥或会话密钥，关闭窗口即结束引擎进程。", 13));
+        sp.Children.Add(Ui.Hint(
             "ECB 模式与 RSA-1024 仅用于兼容旧系统；生产环境请使用 GCM/CCM 等 AEAD 模式与 2048 位以上密钥。" +
             "证书页由内置测试 CA 签发，不能用于生产环境。"));
         return Ui.Card(sp);
     }
 
-    private FrameworkElement BuildFilesCard()
+    private FrameworkElement BuildFilesRow()
     {
-        var sp = Ui.Stack(8);
-        sp.Children.Add(new TextBlock
-        {
-            Text = "相关文件",
-            FontSize = 14,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        });
-        sp.Children.Add(Ui.Hint(_settings.SettingsPath));
-        sp.Children.Add(Ui.ButtonRow(
+        var buttons = Ui.ButtonRow(
             Ui.Button("打开设置文件", OnOpenSettingsFile),
-            Ui.Button("打开日志目录", OnOpenLogFolder)));
-        return Ui.Card(sp);
+            Ui.Button("打开日志目录", OnOpenLogFolder));
+        return Ui.SettingRow("本机文件", _settings.SettingsPath, buttons);
     }
 
     // ── 行为 ──────────────────────────────────────────────────────────
@@ -205,7 +172,7 @@ public sealed class SettingsPage : Page
             var methods = info.TryGetProperty("methods", out var m) && m.TryGetInt32(out var n) ? n : 0;
 
             _engineState.Text = "引擎运行中";
-            _engineDetail.Text = $"进程正常，可通过 stdio JSON-RPC 调用。";
+            _engineDetail.Text = "进程正常，可通过 stdio JSON-RPC 调用。";
             _versionInfo.Text = $"引擎 {version} · {methods} 个可调用方法 · {go} / {os} / {arch}";
         }
         catch (Exception ex)

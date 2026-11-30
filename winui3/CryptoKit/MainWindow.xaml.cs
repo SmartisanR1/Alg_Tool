@@ -42,12 +42,25 @@ public sealed partial class MainWindow : Window
         UpdateThemeButton();
 
         // Mica 后层：WinUI3 原生，自动跟随系统主题采样桌面壁纸。
-        // 个别环境（远程桌面/精简显卡/不支持合成器）可能抛错，失败则退回普通背景，不影响窗口显示。
+        // 根容器不再铺不透明背景，让 Mica 覆盖整窗（与 Windows 11 设置一致）；
+        // 个别环境（远程桌面/精简显卡/不支持合成器）拿不到 Mica 时补一层纯色底，
+        // 保证卡片与文字始终有足够对比度。
+        var micaReady = false;
         try
         {
             SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
+            micaReady = MicaController.IsSupported();
         }
-        catch { /* 忽略：降级为普通窗口背景 */ }
+        catch { /* 忽略：降级为纯色背景 */ }
+
+        if (!micaReady)
+        {
+            try
+            {
+                RootGrid.Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorBaseBrush"];
+            }
+            catch { /* 资源缺失时保持透明 */ }
+        }
 
         // 标题栏延伸到内容区。失败则退回系统默认标题栏，绝不因此丢掉窗口。
         try
@@ -111,12 +124,18 @@ public sealed partial class MainWindow : Window
         NavView.MenuItems.Add(NavItem("报文收发", "tool:SendPacket", "\uE774"));
         NavView.MenuItems.Add(new NavigationViewItemSeparator());
 
-        // 算法树：分组作为父节点，工具作为子节点，点击工具直接打开工作区
+        // 算法树：分组作为父节点（点击只展开/收起），工具作为子节点
         foreach (var group in ToolCatalog.Groups)
         {
             var parent = NavItem(group.Title, $"group:{group.Tag}", group.Glyph);
+            parent.SelectsOnInvoked = false;
+            ToolTipService.SetToolTip(parent, group.Description);
             foreach (var tool in ToolCatalog.ByGroup(group.Tag))
-                parent.MenuItems.Add(NavItem(tool.Title, $"tool:{tool.Method}", ""));
+            {
+                var child = NavItem(tool.Title, $"tool:{tool.Method}", "");
+                ToolTipService.SetToolTip(child, tool.Description);
+                parent.MenuItems.Add(child);
+            }
             NavView.MenuItems.Add(parent);
         }
 
@@ -185,26 +204,25 @@ public sealed partial class MainWindow : Window
         _navigating = true;
         try
         {
-            foreach (var item in AllNavItems())
+            foreach (var top in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
             {
-                if ((item.Tag as string) == tag)
+                if ((top.Tag as string) == tag)
                 {
-                    NavView.SelectedItem = item;
+                    NavView.SelectedItem = top;
+                    return;
+                }
+
+                foreach (var child in top.MenuItems.OfType<NavigationViewItem>())
+                {
+                    if ((child.Tag as string) != tag) continue;
+                    // 选中子项时展开父分组，否则用户看不到当前选中项
+                    top.IsExpanded = true;
+                    NavView.SelectedItem = child;
                     return;
                 }
             }
         }
         finally { _navigating = false; }
-    }
-
-    private IEnumerable<NavigationViewItem> AllNavItems()
-    {
-        foreach (var top in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
-        {
-            yield return top;
-            foreach (var child in top.MenuItems.OfType<NavigationViewItem>())
-                yield return child;
-        }
     }
 
     /// <summary>全局搜索 / 下一步跳转：直接打开工具工作区。</summary>

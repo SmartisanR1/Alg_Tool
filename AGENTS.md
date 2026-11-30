@@ -34,7 +34,9 @@ winui3/CryptoKit/       # C# WinUI3 项目
   App.xaml(.cs)         # 入口：加载设置、拉起引擎、展示主窗口
   MainWindow.xaml(.cs)  # Mica 后层 + 延伸标题栏 + NavigationView
   Services/             # ThemeService / EngineClient / AppSettings
-  Pages/                # 功能页（HomePage 已实现、HashPage 参考、其余占位）
+  Controls/             # Ui（控件工厂）/ ToolView（工具页骨架）/ FormField / ResultPanel
+  Catalog/              # ToolCatalog：全部引擎方法的声明式目录
+  Pages/                # ToolWorkspacePage（单工具工作区）/ SettingsPage / PlaceholderPage
 ```
 
 ### 数据流
@@ -72,12 +74,12 @@ winui3/CryptoKit/       # C# WinUI3 项目
 - **声明式工具目录**：单步引擎方法不要另写 XAML 页面，在 `winui3/CryptoKit/Catalog/ToolCatalog.cs` 用 `O/P/N(...)` 登记 `ToolSpec`，由 `Controls/ToolView.cs` + `ResultPanel.cs` 通用渲染。方法名必须与 `engine/engine.go` 完全一致。
 - **覆盖率护栏**：新增/删除引擎方法后运行 `python3 winui3/tools/check_coverage.py`（CI 用 `python`），并用 `--matrix winui3/FEATURE_MATRIX.md` 重新生成矩阵。内部辅助方法需加入脚本的 `INTERNAL` 集合并写明理由。
 - **导航与页面缓存**：`MainWindow` 按 `ToolCatalog.Groups` 生成导航项，页面实例按 Tag 缓存在 `_pages`；新增分组只需改 Catalog，不要改 XAML 菜单。
-
-- **页面模板**：参照 `Pages/HashPage.xaml(.cs)` —— 构造函数注入 `EngineClient`，按钮点击里 `await _engine.CallAsync<T>("方法名", 请求对象)`。
-- **请求/结果字段名**：与 Go 端 JSON tag 完全一致（`Models/EngineModels.cs` 已定义 `CryptoResult`/`ToolResult`，其余结果类型按需补充）。
+- **视觉基线**：`App.xaml` 里的 `Ck*` 样式是唯一设计来源（Fluent CardBackground/CardStroke + 主题色，圆角 4/6，字号 26/15/14/13/12/11）。**不要在代码里写死颜色**——写死会在深色模式下失效；新增控件走 `Controls/Ui.cs` 的工厂方法（`Card` / `Row` / `Inset` / `Chip` / `PageHeader` / `SettingRow`）。
+- **表单排版与显隐**：`FieldSpec` 支持 `.In("连接")` 分组与 `.ShowWhen("transport","tls","tlcp")` 条件显示（例：报文以 plain 发送时不显示证书参数）。布局由 `ToolView` 统一渲染，短控件左标签右控件、长控件（Hex/多行/文件）占满整行。
+- **请求/结果字段名**：与 Go 端 JSON tag 完全一致；结果由 `ResultPanel` 直接按 JSON 字段渲染，不为每个结果结构体建 C# 模型（字段中文名在 `ResultPanel.Labels` 里补）。
 - **文件选择**：用 WinUI3 原生 `FileOpenPicker` / `FileSavePicker`（**不再经 Go**），拿到路径后传给引擎的文件类方法。
 - **主题/强调色**：无需手动处理——WinUI3 的 Fluent 2 资源自动跟随系统深浅色与强调色；三态主题切换见 `Services/ThemeService.cs` + `MainWindow.OnThemeClick`。
-- **新增页面后**：在 `MainWindow.xaml` 的 `NavigationView.MenuItems` 加一项（`Tag`），并在 `MainWindow.Navigate` 的 switch 里映射到新页面。
+- **新增页面**：先考虑用 Catalog 登记即可（自动出现在导航里）。确需独立页面时，在 `MainWindow.CreatePage` 的 switch 里映射 Tag，并在 `BuildNavigation` 里加菜单项。
 
 ## 构建/打包注意
 

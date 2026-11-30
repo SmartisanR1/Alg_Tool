@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -7,6 +8,7 @@ namespace CryptoKit.Controls;
 /// <summary>
 /// 通用结果展示：直接读取引擎返回的 JsonElement，按字段逐项渲染，
 /// 不需要为 30 多个结果结构体各写一份模型。
+/// 每条结果是一个内嵌表面：字段名 + 字节数 + 复制，下面是可滚动的等宽文本。
 /// </summary>
 public sealed class ResultPanel : StackPanel
 {
@@ -104,19 +106,38 @@ public sealed class ResultPanel : StackPanel
 
     public ResultPanel()
     {
-        Spacing = 6;
+        Spacing = 8;
+        ShowEmpty("执行后在这里查看结果");
     }
 
     public void Clear() => Children.Clear();
 
+    /// <summary>空状态：一句位置说明，避免结果区是一片空白。</summary>
+    public void ShowEmpty(string message)
+    {
+        Clear();
+        var box = new TextBlock
+        {
+            Text = message,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 22, 0, 22),
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
+        };
+        Ui.Styled(box, "CkHint");
+        Children.Add(box);
+    }
+
     public void ShowError(string message)
     {
         Clear();
-        Children.Add(new TextBlock
+        Children.Add(new InfoBar
         {
-            Text = message,
-            TextWrapping = TextWrapping.Wrap,
-            Opacity = 0.85,
+            Severity = InfoBarSeverity.Error,
+            IsOpen = true,
+            IsClosable = false,
+            Title = "执行失败",
+            Message = message,
         });
     }
 
@@ -164,12 +185,26 @@ public sealed class ResultPanel : StackPanel
             });
         }
 
+        var shown = 0;
         foreach (var p in element.EnumerateObject())
         {
             if (p.Name is "success" or "error") continue;
             var value = FormatValue(p.Value);
             if (value.Length == 0) continue;
             AddRow(Label(p.Name), value);
+            shown++;
+        }
+
+        if (shown == 0)
+        {
+            var empty = new TextBlock
+            {
+                Text = "执行完成，没有需要展示的输出。",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 22, 0, 22),
+            };
+            Ui.Styled(empty, "CkHint");
+            Children.Add(empty);
         }
     }
 
@@ -188,32 +223,31 @@ public sealed class ResultPanel : StackPanel
 
     private void AddRow(string label, string value)
     {
-        var box = new StackPanel { Spacing = 4 };
+        var body = new StackPanel { Spacing = 6 };
 
-        var head = new Grid();
+        var head = new Grid { ColumnSpacing = 12 };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.Children.Add(new TextBlock
         {
             Text = label,
             FontSize = 12,
-            Opacity = 0.7,
             VerticalAlignment = VerticalAlignment.Center,
         });
-        var headRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var bytes = System.Text.Encoding.UTF8.GetByteCount(value);
-        headRight.Children.Add(new TextBlock
+
+        var bytes = Encoding.UTF8.GetByteCount(value);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        var sizeText = new TextBlock
         {
-            Text = $"{bytes} B",
-            FontSize = 11,
-            FontFamily = Ui.Mono,
-            Opacity = 0.55,
+            Text = Ui.FormatBytes(bytes),
             VerticalAlignment = VerticalAlignment.Center,
-        });
-        headRight.Children.Add(Ui.CopyButton(() => value));
-        Grid.SetColumn(headRight, 1);
-        head.Children.Add(headRight);
-        box.Children.Add(head);
+        };
+        Ui.Styled(sizeText, "CkHint");
+        right.Children.Add(sizeText);
+        right.Children.Add(Ui.CopyButton(() => value));
+        Grid.SetColumn(right, 1);
+        head.Children.Add(right);
+        body.Children.Add(head);
 
         // 截断上限必须同时用于判断和切片，否则长度 2001~3999 会越界抛异常，
         // 表现为「PQC 生成密钥直接失败」（密钥长度恰好落在这个区间）。
@@ -222,23 +256,17 @@ public sealed class ResultPanel : StackPanel
             ? value[..limit] + $"\n…（已截断，完整内容请点「复制」，共 {value.Length} 字符）"
             : value;
 
-        var lines = Math.Min(8, Math.Max(1, preview.Count(c => c == '\n') + 1));
+        var lines = Math.Min(9, Math.Max(1, preview.Count(c => c == '\n') + 1));
         var viewport = new ScrollViewer
         {
-            Height = Math.Min(320, 48 + lines * 18),
+            Height = Math.Min(320, 44 + lines * 19),
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = new TextBlock
-            {
-                Text = preview,
-                FontFamily = Ui.Mono,
-                FontSize = 13,
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-            },
+            Content = new TextBlock { Text = preview },
         };
-        box.Children.Add(viewport);
+        Ui.Styled((TextBlock)viewport.Content, "CkMono");
+        body.Children.Add(viewport);
 
-        Children.Add(Ui.Subtle(box));
+        Children.Add(Ui.Inset(body));
     }
 }

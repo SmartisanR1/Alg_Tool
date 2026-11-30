@@ -9,15 +9,30 @@ using CryptoKit.Services;
 namespace CryptoKit.Controls;
 
 /// <summary>
-/// 一个引擎方法的工具面板：左侧参数、右侧结果。
-/// 简单单步方法全部复用它；布局遵循「参数 → 执行 → 结果 → 下一步」的操作流。
+/// 一个引擎方法的工具面板。视觉参照 Windows 11 设置 / PowerToys：
+/// 页面标题 → 分组的设置行（左标签右控件）→ 执行按钮 → 结果卡片。
+///
+/// 短控件（文本/数字/下拉/开关）用「左标签右控件」，长控件（Hex/多行/文件）
+/// 用「标签在上、编辑器占满」。字段支持条件显隐：报文以 plain 方式发送时，
+/// 证书参数整组折叠——只改 Visibility，不重建视觉树（重建会让控件换父级）。
 /// </summary>
 public sealed class ToolView : StackPanel
 {
+    /// <summary>一组字段（同一 Section），标题与行容器一起显隐。</summary>
+    private sealed class FieldGroup
+    {
+        public string Title = "";
+        public TextBlock? Header;
+        public StackPanel Rows = new() { Spacing = 4 };
+        public List<(FieldSpec Spec, FrameworkElement Row)> Items = new();
+    }
+
     private readonly ToolSpec _spec;
     private readonly EngineClient _engine;
     private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
     private readonly List<FormField> _fields = new();
+    private readonly List<FieldGroup> _groups = new();
+    private readonly StackPanel _fieldsHost = new() { Spacing = 12 };
 
     private readonly Button _runButton;
     private readonly ProgressRing _progress;
@@ -36,10 +51,16 @@ public sealed class ToolView : StackPanel
         _engine = engine;
         _sendTo = sendTo;
 
-        Spacing = 12;
+        Spacing = 18;
+
+        foreach (var fieldSpec in _spec.Fields)
+            _fields.Add(new FormField(fieldSpec));
 
         _runButton = Ui.Button("执行", OnRunClick, accent: true);
+        _runButton.MinWidth = 96;
+        _runButton.Padding = new Thickness(16, 6, 16, 6);
         AutomationProperties.SetName(_runButton, $"执行 {_spec.Title}");
+
         _progress = new ProgressRing
         {
             IsActive = false,
@@ -51,9 +72,15 @@ public sealed class ToolView : StackPanel
         _status = new InfoBar { IsOpen = false, IsClosable = true, Severity = InfoBarSeverity.Informational };
         _results = new ResultPanel();
 
-        Children.Add(BuildFormCard());
+        Children.Add(BuildHeader());
+        Children.Add(BuildForm());
         Children.Add(_status);
         Children.Add(BuildResultCard());
+
+        // 依赖字段变化时只更新显隐，不动视觉树
+        foreach (var field in _fields.Where(f => IsController(f.Spec.Name)))
+            field.ValueChanged += UpdateFieldVisibility;
+        UpdateFieldVisibility();
 
         var accelerator = new KeyboardAccelerator
         {
@@ -64,110 +91,194 @@ public sealed class ToolView : StackPanel
         KeyboardAccelerators.Add(accelerator);
     }
 
-    private FrameworkElement BuildFormCard()
-    {
-        var form = Ui.Stack(12);
+    // ── 页头 ──────────────────────────────────────────────────────────
 
-        var head = new StackPanel { Spacing = 3 };
-        head.Children.Add(Ui.Title(_spec.Title, 18));
-        head.Children.Add(new TextBlock
-        {
-            Text = _spec.Method,
-            FontFamily = Ui.Mono,
-            FontSize = 12,
-            Opacity = 0.5,
-        });
-        if (!string.IsNullOrWhiteSpace(_spec.Description))
-            head.Children.Add(Ui.Subtitle(_spec.Description));
-        form.Children.Add(head);
+    private FrameworkElement BuildHeader()
+    {
+        var head = new StackPanel { Spacing = 6 };
+        head.Children.Add(Ui.PageHeader(
+            _spec.Title,
+            _spec.Description,
+            ToolCatalog.Group(_spec.Group).Glyph,
+            Ui.Chip(_spec.Method)));
 
         if (!string.IsNullOrWhiteSpace(_spec.Note))
         {
-            form.Children.Add(new InfoBar
+            head.Children.Add(new InfoBar
             {
                 Severity = InfoBarSeverity.Warning,
                 IsOpen = true,
                 IsClosable = false,
+                Title = "注意",
                 Message = _spec.Note,
+                Margin = new Thickness(50, 6, 0, 0),
             });
         }
 
-        if (_spec.Fields.Length == 0)
+        return head;
+    }
+
+    // ── 参数区 ────────────────────────────────────────────────────────
+
+    private FrameworkElement BuildForm()
+    {
+        // 设置行本身就是卡片，不再套外层卡片（与 PowerToys 一致：卡片直接铺在页面背景上）
+        var body = new StackPanel { Spacing = 16 };
+
+        if (_fields.Count == 0)
         {
-            form.Children.Add(Ui.Subtitle("此方法不需要参数，直接点击「执行」。"));
+            body.Children.Add(Ui.Subtitle("此方法不需要参数，直接点击「执行」。"));
         }
         else
         {
-            form.Children.Add(BuildFieldsGrid());
+            foreach (var group in _fields.GroupBy(f => f.Spec.Section))
+            {
+                var block = new FieldGroup { Title = group.Key };
+                if (!string.IsNullOrEmpty(group.Key))
+                {
+                    block.Header = Ui.SectionHeader(group.Key);
+                    _fieldsHost.Children.Add(block.Header);
+                }
+
+                foreach (var field in group)
+                {
+                    var row = BuildRow(field);
+                    block.Items.Add((field.Spec, row));
+                    block.Rows.Children.Add(row);
+                }
+
+                _fieldsHost.Children.Add(block.Rows);
+                _groups.Add(block);
+            }
+
+            body.Children.Add(_fieldsHost);
         }
 
-        var clear = Ui.Button("清空", (_, __) => Reset());
-        form.Children.Add(Ui.ButtonRow(_runButton, clear, _progress));
-        return Ui.Card(form);
+        body.Children.Add(BuildActions());
+        return body;
     }
 
-    /// <summary>
-    /// 参数横向网格：下拉/数字/开关等短控件一行放 2-3 个，
-    /// Hex/多行/文件等长控件独占整行。避免长表单竖排占满屏幕。
-    /// </summary>
-    private FrameworkElement BuildFieldsGrid()
+    private FrameworkElement BuildActions()
     {
-        var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        left.Children.Add(_runButton);
+        left.Children.Add(Ui.LinkButton("清空", (_, __) => Reset()));
+        left.Children.Add(_progress);
+
+        var hint = Ui.Hint("Ctrl + Enter 执行 · Ctrl + Shift + C 复制结果");
+        hint.VerticalAlignment = VerticalAlignment.Center;
+        hint.TextWrapping = TextWrapping.NoWrap;
+
+        var grid = new Grid { ColumnSpacing = 12 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var pending = new List<(FrameworkElement View, bool Wide)>();
-        foreach (var fieldSpec in _spec.Fields)
-        {
-            var field = new FormField(fieldSpec);
-            _fields.Add(field);
-            var wide = fieldSpec.Kind is FieldKind.Hex or FieldKind.Multiline
-                or FieldKind.File or FieldKind.SaveFile or FieldKind.StringList;
-            pending.Add((field.Build(), wide));
-        }
-
-        var row = 0;
-        var col = 0;
-        foreach (var (view, wide) in pending)
-        {
-            if (wide && col > 0)
-            {
-                // 结束当前短字段行，长字段另起一行独占
-                col = 0;
-                row++;
-            }
-
-            while (grid.RowDefinitions.Count <= row)
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            Grid.SetRow(view, row);
-            if (wide)
-            {
-                Grid.SetColumnSpan(view, 2);
-                col = 0;
-                row++;
-            }
-            else
-            {
-                Grid.SetColumn(view, col);
-                col++;
-                if (col >= 2) { col = 0; row++; }
-            }
-            grid.Children.Add(view);
-        }
-
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(left);
+        Grid.SetColumn(hint, 1);
+        grid.Children.Add(hint);
         return grid;
     }
 
+    private bool IsController(string fieldName)
+        => _spec.Fields.Any(f => f.ShowWhenField.Length > 0 && f.ShowWhenField == fieldName);
+
+    private bool IsVisible(FieldSpec spec)
+    {
+        if (spec.ShowWhenField.Length == 0) return true;
+
+        var controller = _fields.FirstOrDefault(f => f.Spec.Name == spec.ShowWhenField);
+        if (controller is null) return true;
+
+        var current = controller.ValueText;
+        return spec.ShowWhenValues.Any(v => string.Equals(v, current, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>按依赖字段的当前值折叠/展开设置行与分组标题。</summary>
+    private void UpdateFieldVisibility()
+    {
+        foreach (var group in _groups)
+        {
+            var anyVisible = false;
+            foreach (var (spec, row) in group.Items)
+            {
+                var visible = IsVisible(spec);
+                row.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                anyVisible |= visible;
+            }
+
+            if (group.Header is not null)
+                group.Header.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
+            group.Rows.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private FrameworkElement BuildRow(FormField field)
+    {
+        var spec = field.Spec;
+        var control = field.Build();
+        var wide = spec.Kind is FieldKind.Multiline or FieldKind.Hex
+            or FieldKind.File or FieldKind.SaveFile or FieldKind.StringList;
+
+        if (wide)
+        {
+            var stack = new StackPanel { Spacing = 6 };
+            stack.Children.Add(new TextBlock
+            {
+                Text = spec.Label,
+                FontSize = 14,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            if (!string.IsNullOrEmpty(spec.Hint))
+                stack.Children.Add(Ui.Hint(spec.Hint));
+            stack.Children.Add(control);
+            return Ui.Row(stack, 14, 10);
+        }
+
+        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Text = spec.Label,
+            FontSize = 14,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        if (!string.IsNullOrEmpty(spec.Hint))
+            text.Children.Add(Ui.Hint(spec.Hint));
+
+        // 短控件右对齐定宽，形成「标签左 / 控件右」的设置行节奏
+        switch (spec.Kind)
+        {
+            case FieldKind.Combo:
+                control.Width = 200;
+                break;
+            case FieldKind.Int:
+                control.Width = 110;
+                break;
+            case FieldKind.Text:
+                control.Width = 260;
+                break;
+        }
+        control.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+
+        var grid = new Grid { ColumnSpacing = 16 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(text);
+        control.SetValue(Grid.ColumnProperty, 1);
+        grid.Children.Add(control);
+
+        return Ui.Row(grid, 14, 10);
+    }
+
+    // ── 结果区 ────────────────────────────────────────────────────────
+
     private FrameworkElement BuildResultCard()
     {
-        var body = Ui.Stack(10);
+        var body = new StackPanel { Spacing = 12 };
 
         var header = Ui.Row(
-            new TextBlock { Text = "结果", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+            Ui.Styled(new TextBlock { Text = "结果" }, "CkCardTitle"),
             Ui.ButtonRow(
                 Ui.CopyButton(() => _lastPrimary, "复制结果"),
-                Ui.Button("保存…", OnSaveResult)));
+                Ui.LinkButton("保存…", OnSaveResult)));
 
         body.Children.Add(header);
         body.Children.Add(_results);
@@ -175,13 +286,13 @@ public sealed class ToolView : StackPanel
         var next = ToolFlows.For(_spec.Method);
         if (next.Count > 0 && _sendTo is not null)
         {
-            var flow = Ui.Stack(6);
-            flow.Children.Add(Ui.Hint("下一步：把结果带入"));
-            flow.Children.Add(Ui.ButtonRow(next.Select(t => BuildNextButton(t)).ToArray()));
-            body.Children.Add(Ui.Subtle(flow));
+            var flow = new StackPanel { Spacing = 8 };
+            flow.Children.Add(Ui.Hint("把这份结果直接带入下一步："));
+            flow.Children.Add(Ui.ButtonRow(next.Select(BuildNextButton).ToArray()));
+            body.Children.Add(flow);
         }
 
-        return Ui.Card(body);
+        return Ui.Card(body, 16);
     }
 
     private Button BuildNextButton(ToolSpec target)
@@ -192,10 +303,11 @@ public sealed class ToolView : StackPanel
         });
         button.FontSize = 12;
         button.MinWidth = 0;
-        button.Padding = new Thickness(12, 6, 12, 6);
         AutomationProperties.SetName(button, $"把结果用于 {target.Title}");
         return button;
     }
+
+    // ── 执行 ──────────────────────────────────────────────────────────
 
     private async void OnRunClick(object sender, RoutedEventArgs e) => await RunAsync();
 
@@ -203,7 +315,7 @@ public sealed class ToolView : StackPanel
     {
         if (_busy) return;
 
-        foreach (var field in _fields)
+        foreach (var field in _fields.Where(f => IsVisible(f.Spec)))
         {
             var problem = field.Validate();
             if (problem is null) continue;
@@ -232,10 +344,8 @@ public sealed class ToolView : StackPanel
             foreach (var kv in fields) _lastResultFields[kv.Key] = kv.Value;
             _results.Show(element);
 
-            _status.Severity = InfoBarSeverity.Success;
-            _status.Title = "执行成功";
-            _status.Message = $"{_spec.Title}（{_spec.Method}）";
-            _status.IsOpen = true;
+            // 成功不再插入提示条：结果卡片本身就是反馈，页面高度也不会跳动
+            _status.IsOpen = false;
         }
         catch (Exception ex)
         {
@@ -353,8 +463,10 @@ public sealed class ToolView : StackPanel
     {
         foreach (var field in _fields) field.Reset();
         _results.Clear();
+        _results.ShowEmpty("执行后在这里查看结果");
         _status.IsOpen = false;
         _lastPrimary = "";
         _lastResultFields.Clear();
+        UpdateFieldVisibility();
     }
 }

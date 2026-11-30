@@ -41,6 +41,32 @@ public sealed class FieldSpec
     /// <summary>下拉框的值是否为整数（引擎字段为 int 时必须置 true）。</summary>
     public bool Numeric { get; init; }
 
+    // ── 排版与显隐（由 In / ShowWhen 链式设置）────────────────────────
+    /// <summary>表单分组名，为空则该字段不分组。</summary>
+    public string Section { get; set; } = "";
+    /// <summary>显隐依赖的字段名，为空表示始终显示。</summary>
+    public string ShowWhenField { get; set; } = "";
+    /// <summary>依赖字段取这些值之一时才显示。</summary>
+    public string[] ShowWhenValues { get; set; } = Array.Empty<string>();
+
+    /// <summary>归入表单分组，例如 <c>.In("连接")</c>。</summary>
+    public FieldSpec In(string section)
+    {
+        Section = section;
+        return this;
+    }
+
+    /// <summary>
+    /// 条件显示：只有 <paramref name="field"/> 取到指定值之一时才出现。
+    /// 典型用法：明文发送时不显示证书参数，TLCP 才显示加密证书。
+    /// </summary>
+    public FieldSpec ShowWhen(string field, params string[] values)
+    {
+        ShowWhenField = field;
+        ShowWhenValues = values;
+        return this;
+    }
+
     public static FieldSpec Text(string name, string label, string def = "", string hint = "")
         => new() { Name = name, Label = label, Kind = FieldKind.Text, Default = def, Hint = hint };
 

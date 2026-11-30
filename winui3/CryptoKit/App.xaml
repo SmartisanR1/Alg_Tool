@@ -8,6 +8,130 @@
                 <!-- WinUI3 内置 Fluent 2 主题资源：颜色/字体/圆角/强调色全自动跟随系统 -->
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                设计基线（参照 Windows 11 设置 / PowerToys 的视觉语言）：
+                  · 卡片用 Fluent 的 CardBackgroundFillColorDefault + CardStrokeColorDefault
+                    两层结构（半透明卡面 + 1px 描边），叠在 Mica 上才是系统原生质感；
+                  · 圆角 4（控件/行）/ 6（卡片组），间距节奏 4-8-12-16-24；
+                  · 字号阶梯 26 / 15 / 13 / 12 / 11，标题用 Segoe UI Variable Display。
+                这里用 Style + ThemeResource，主题切换时由主题引擎自动重解析，
+                所以不要在代码里写死颜色。
+            -->
+
+            <!-- ── 字体 ──────────────────────────────────────────────── -->
+            <FontFamily x:Key="CkDisplayFont">Segoe UI Variable Display</FontFamily>
+            <FontFamily x:Key="CkTextFont">Segoe UI Variable Text</FontFamily>
+            <FontFamily x:Key="CkMonoFont">Consolas</FontFamily>
+
+            <!-- ── 文字阶梯 ──────────────────────────────────────────── -->
+            <Style x:Key="CkPageTitle" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource CkDisplayFont}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FontSize" Value="26" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <Style x:Key="CkCardTitle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <Style x:Key="CkDesc" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <Style x:Key="CkHint" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <Style x:Key="CkSectionHeader" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
+            <Style x:Key="CkMono" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource CkMonoFont}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="IsTextSelectionEnabled" Value="True" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <Style x:Key="CkChipText" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource CkMonoFont}" />
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
+            <!-- ── 容器 ──────────────────────────────────────────────── -->
+            <!-- 卡片：一屏里承载一组内容的独立表面 -->
+            <Style x:Key="CkCard" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="16" />
+            </Style>
+
+            <!-- 行：表单里的单个字段，圆角更小、更密 -->
+            <Style x:Key="CkRow" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="14,12" />
+            </Style>
+
+            <!-- 内嵌表面：等宽文本区、结果行（比卡片更低一层） -->
+            <Style x:Key="CkInset" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorSecondaryBrush}" />
+                <Setter Property="Padding" Value="12" />
+            </Style>
+
+            <!-- 弱化表面：只做分组底色，不带描边 -->
+            <Style x:Key="CkSubtle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="12" />
+            </Style>
+
+            <!-- 方法名 / 参数类型的小胶囊 -->
+            <Style x:Key="CkChip" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorSecondaryBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="8,2" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <!-- 页头图标徽章（Windows 设置模块页的做法） -->
+            <Style x:Key="CkBadge" TargetType="Border">
+                <Setter Property="Width" Value="36" />
+                <Setter Property="Height" Value="36" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+            </Style>
+
+            <Style x:Key="CkBadgeIcon" TargetType="FontIcon">
+                <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+                <Setter Property="FontSize" Value="18" />
+                <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            </Style>
+
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -7,8 +7,10 @@ using CryptoKit.Services;
 namespace CryptoKit.Controls;
 
 /// <summary>
-/// 根据 <see cref="FieldSpec"/> 生成一个参数输入控件，并负责取值/重置。
-/// Hex 字段支持「文本输入 ⇄ Hex 输入」切换，避免用户手工转换。
+/// 根据 <see cref="FieldSpec"/> 生成参数输入控件，并负责取值/重置/校验。
+///
+/// 只产出「控件本身」，标签、说明、卡片外框由 <see cref="ToolView"/> 统一排版；
+/// Hex 字段额外带「文本 ⇄ Hex」切换与实时字节数，避免用户手工转换。
 /// </summary>
 public sealed class FormField
 {
@@ -16,114 +18,99 @@ public sealed class FormField
 
     private TextBox? _text;
     private ComboBox? _combo;
-    private CheckBox? _check;
+    private ToggleSwitch? _toggle;
     private ToggleSwitch? _textMode;
     private TextBlock? _meta;
     private FrameworkElement? _view;
     private bool _syncing;
 
+    /// <summary>值发生变化（用于驱动「显隐依赖」字段重新排版）。</summary>
+    public event Action? ValueChanged;
+
     public FormField(FieldSpec spec) => Spec = spec;
+
+    /// <summary>当前值的字符串表示，只用于显隐判断。</summary>
+    public string ValueText => Spec.Kind switch
+    {
+        FieldKind.Bool => _toggle?.IsOn == true ? "true" : "false",
+        FieldKind.Combo => _combo?.SelectedItem?.ToString() ?? Spec.Default,
+        _ => (_text?.Text ?? Spec.Default).Trim(),
+    };
 
     public FrameworkElement Build()
     {
         if (_view is not null) return _view;
 
-        if (Spec.Kind == FieldKind.Bool)
-        {
-            _check = new CheckBox
-            {
-                Content = Spec.Label,
-                IsChecked = Spec.Default == "true",
-            };
-            var sp = Ui.Stack(4);
-            sp.Children.Add(_check);
-            if (!string.IsNullOrEmpty(Spec.Hint)) sp.Children.Add(Ui.Hint(Spec.Hint));
-            return _view = sp;
-        }
-
-        var panel = Ui.Stack(6);
-
-        // 标签 + 实时字节数（借鉴 Cryptomanager 的输入长度提示）
-        var labelRow = new Grid { ColumnSpacing = 8 };
-        labelRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        labelRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        labelRow.Children.Add(new TextBlock
-        {
-            Text = Spec.Label,
-            FontSize = 13,
-            Opacity = 0.75,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        var lengthBadge = new TextBlock
-        {
-            Text = "",
-            FontSize = 11,
-            FontFamily = Ui.Mono,
-            Opacity = 0.55,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Grid.SetColumn(lengthBadge, 1);
-        labelRow.Children.Add(lengthBadge);
-        panel.Children.Add(labelRow);
-
-        var input = CreateInput();
-        panel.Children.Add(input);
-
-        if (_text is not null)
-        {
-            void UpdateLength()
-            {
-                var raw = _text.Text ?? "";
-                var bytes = Spec.Kind == FieldKind.Hex && HexUtil.TryParse(raw, out var parsed)
-                    ? parsed.Length
-                    : System.Text.Encoding.UTF8.GetByteCount(raw);
-                lengthBadge.Text = bytes == 0 ? "" : $"{bytes} B";
-            }
-            _text.TextChanged += (_, __) => UpdateLength();
-            UpdateLength();
-        }
-
-        if (!string.IsNullOrEmpty(Spec.Hint))
-            panel.Children.Add(Ui.Hint(Spec.Hint));
-        return _view = panel;
-    }
-
-    private FrameworkElement CreateInput()
-    {
         switch (Spec.Kind)
         {
-            case FieldKind.Int:
-                _text = Ui.Box(Spec.Default);
-                return _text;
+            case FieldKind.Bool:
+                _toggle = new ToggleSwitch
+                {
+                    IsOn = Spec.Default == "true",
+                    OnContent = "",
+                    OffContent = "",
+                    MinWidth = 0,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                };
+                _toggle.Toggled += (_, __) => ValueChanged?.Invoke();
+                return _view = _toggle;
 
             case FieldKind.Combo:
-                _combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+            {
+                _combo = new ComboBox
+                {
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    MinWidth = 140,
+                };
                 foreach (var option in Spec.Options) _combo.Items.Add(option);
                 var index = Array.IndexOf(Spec.Options, Spec.Default);
                 _combo.SelectedIndex = index >= 0 ? index : (Spec.Options.Length > 0 ? 0 : -1);
-                return _combo;
+                _combo.SelectionChanged += (_, __) => ValueChanged?.Invoke();
+                return _view = _combo;
+            }
 
             case FieldKind.Hex:
-                return CreateHexInput();
+                return _view = CreateHexInput();
 
             case FieldKind.File:
             case FieldKind.SaveFile:
-                return CreateFileInput();
+                return _view = CreateFileInput();
 
             case FieldKind.StringList:
                 _text = Ui.Box(Spec.Default, multiline: true, rows: 2);
                 _text.PlaceholderText = "每行一个，或用逗号分隔";
-                return _text;
+                _text.TextChanged += OnTextChanged;
+                return _view = _text;
 
             case FieldKind.Multiline:
-                // 密钥类字段常用多行输入框（标签里带 Hex）；取值时会智能归一化换行。
                 _text = Ui.Box(Spec.Default, multiline: true, rows: Spec.Rows, mono: true);
-                return _text;
+                _text.TextChanged += OnTextChanged;
+                return _view = WrapWithMeta(_text);
 
-            default:
+            default: // Text / Int
                 _text = Ui.Box(Spec.Default);
-                return _text;
+                _text.TextChanged += OnTextChanged;
+                return _view = _text;
         }
+    }
+
+    private void OnTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_syncing) return;
+        UpdateMeta();
+        ValueChanged?.Invoke();
+    }
+
+    /// <summary>等宽文本区下方补一行字节数/格式提示，避免用户误判长度。</summary>
+    private FrameworkElement WrapWithMeta(TextBox box)
+    {
+        var sp = Ui.Stack(4);
+        sp.Children.Add(box);
+        _meta = new TextBlock();
+        Ui.Styled(_meta, "CkHint");
+        sp.Children.Add(_meta);
+        UpdateMeta();
+        return sp;
     }
 
     private FrameworkElement CreateHexInput()
@@ -133,21 +120,19 @@ public sealed class FormField
         _textMode = new ToggleSwitch
         {
             IsOn = Spec.TextDefault,
-            OnContent = "文本输入",
-            OffContent = "Hex 输入",
+            OnContent = "按文本输入",
+            OffContent = "按 Hex 输入",
             MinWidth = 0,
         };
         _textMode.Toggled += OnTextModeToggled;
         sp.Children.Add(_textMode);
 
         _text = Ui.Box(Spec.Default, multiline: true, rows: Spec.Rows, mono: true);
-        _text.TextChanged += (_, __) =>
-        {
-            if (!_syncing) UpdateMeta();
-        };
+        _text.TextChanged += OnTextChanged;
         sp.Children.Add(_text);
 
-        _meta = new TextBlock { FontSize = 11, Opacity = 0.5, TextWrapping = TextWrapping.Wrap };
+        _meta = new TextBlock();
+        Ui.Styled(_meta, "CkHint");
         sp.Children.Add(_meta);
         UpdateMeta();
 
@@ -189,6 +174,7 @@ public sealed class FormField
 
         _text = Ui.Box(Spec.Default);
         _text.PlaceholderText = Spec.Kind == FieldKind.SaveFile ? "选择保存位置…" : "选择文件…";
+        _text.TextChanged += OnTextChanged;
         grid.Children.Add(_text);
 
         var button = new Button { Content = "浏览…" };
@@ -210,16 +196,23 @@ public sealed class FormField
     {
         if (_meta is null || _text is null) return;
 
-        if (_textMode?.IsOn == true)
+        if (_textMode is not null && _textMode.IsOn)
         {
             _meta.Text = $"{Encoding.UTF8.GetByteCount(_text.Text)} 字节（UTF-8 文本）";
             return;
         }
 
-        if (HexUtil.TryParse(_text.Text, out var bytes))
-            _meta.Text = $"{bytes.Length} 字节 Hex";
-        else
-            _meta.Text = "Hex 格式无效：长度需为偶数且只含 0-9 / A-F";
+        if (_textMode is not null)
+        {
+            _meta.Text = HexUtil.TryParse(_text.Text, out var bytes)
+                ? $"{bytes.Length} 字节 Hex"
+                : "Hex 格式无效：长度需为偶数且只含 0-9 / A-F";
+            return;
+        }
+
+        _meta.Text = _text.Text.Length == 0
+            ? ""
+            : $"{Encoding.UTF8.GetByteCount(_text.Text)} 字节";
     }
 
     /// <summary>按引擎字段类型返回 object：int / bool / string / string[]。</summary>
@@ -228,7 +221,7 @@ public sealed class FormField
         switch (Spec.Kind)
         {
             case FieldKind.Bool:
-                return _check?.IsChecked == true;
+                return _toggle?.IsOn == true;
 
             case FieldKind.Int:
                 return int.TryParse((_text?.Text ?? "").Trim(), out var i) ? i : 0;
@@ -289,17 +282,20 @@ public sealed class FormField
 
     public void Reset()
     {
-        if (_check is not null) _check.IsChecked = Spec.Default == "true";
-        if (_combo is not null)
+        _syncing = true;
+        try
         {
-            var index = Array.IndexOf(Spec.Options, Spec.Default);
-            _combo.SelectedIndex = index >= 0 ? index : (Spec.Options.Length > 0 ? 0 : -1);
+            if (_toggle is not null) _toggle.IsOn = Spec.Default == "true";
+            if (_combo is not null)
+            {
+                var index = Array.IndexOf(Spec.Options, Spec.Default);
+                _combo.SelectedIndex = index >= 0 ? index : (Spec.Options.Length > 0 ? 0 : -1);
+            }
+            if (_text is not null) _text.Text = Spec.Default;
         }
-        if (_text is not null)
-        {
-            _text.Text = Spec.Default;
-            UpdateMeta();
-        }
+        finally { _syncing = false; }
+        UpdateMeta();
+        ValueChanged?.Invoke();
     }
 
     /// <summary>执行前校验：Hex 字段非法时直接给中文提示，不送进引擎。</summary>
