@@ -77,6 +77,7 @@ public sealed class FormField
                 return _text;
 
             case FieldKind.Multiline:
+                // 密钥类字段常用多行输入框（标签里带 Hex）；取值时会智能归一化换行。
                 _text = Ui.Box(Spec.Default, multiline: true, rows: Spec.Rows, mono: true);
                 return _text;
 
@@ -202,6 +203,10 @@ public sealed class FormField
             case FieldKind.StringList:
                 return SplitList(_text?.Text ?? "");
 
+            case FieldKind.Multiline:
+                var raw = _text?.Text ?? "";
+                return LooksLikeHex(raw) ? HexUtil.Normalize(raw) : raw;
+
             case FieldKind.Hex:
                 return _textMode?.IsOn == true
                     ? HexUtil.FromText(_text?.Text ?? "")
@@ -256,6 +261,34 @@ public sealed class FormField
             _text.Text = Spec.Default;
             UpdateMeta();
         }
+    }
+
+    /// <summary>执行前校验：Hex 字段非法时直接给中文提示，不送进引擎。</summary>
+    public string? Validate()
+    {
+        if (Spec.Kind == FieldKind.Hex && _textMode?.IsOn != true)
+        {
+            var raw = (_text?.Text ?? "").Trim();
+            if (raw.Length > 0 && !HexUtil.TryParse(raw, out _))
+                return $"「{Spec.Label}」不是有效的 Hex：请只输入 0-9 / A-F，且字符数为偶数。";
+        }
+        return null;
+    }
+
+    /// <summary>判断多行内容是否是粘贴进来的 Hex（PEM 等含 ----- 的内容不算）。</summary>
+    private static bool LooksLikeHex(string text)
+    {
+        var s = text.Trim();
+        if (s.Length == 0 || s.Contains("-----", StringComparison.Ordinal)) return false;
+        if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) s = s[2..];
+        var hasHex = false;
+        foreach (var ch in s)
+        {
+            if (Uri.IsHexDigit(ch)) { hasHex = true; continue; }
+            if (char.IsWhiteSpace(ch) || ch is ':' or '-' or '_') continue;
+            return false;
+        }
+        return hasHex;
     }
 
     private static string[] SplitList(string text)

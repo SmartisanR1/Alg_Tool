@@ -37,7 +37,16 @@ func strPtr(s string) *string { return &s }
 
 // Dispatch 按方法名反射调用 Engine 的对应方法。
 // method 与 params 均来自不可信输入，故先做数量校验与逐参反序列化校验。
-func (e *Engine) Dispatch(method string, params []json.RawMessage) (json.RawMessage, error) {
+func (e *Engine) Dispatch(method string, params []json.RawMessage) (result json.RawMessage, err error) {
+	// 兜底：任何算法实现或第三方库 panic 都不能打死引擎进程，
+	// 否则前端会收到「引擎加载失败」并整体挂掉。
+	defer func() {
+		if r := recover(); r != nil {
+			result = nil
+			err = fmt.Errorf("引擎内部错误（输入可能不合法）: %v", r)
+		}
+	}()
+
 	m := reflect.ValueOf(e).MethodByName(method)
 	if !m.IsValid() {
 		return nil, fmt.Errorf("unknown method: %q", method)

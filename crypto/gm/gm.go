@@ -702,9 +702,24 @@ func SM9GenerateEncMasterKey() SM9MasterKeyResult {
 	}
 }
 
+
+// decodeRequiredHex 解码必填 Hex 参数。空串会被 gmsm 的 ASN.1 解析函数
+// 以越界 panic 处理，进而打死整个引擎进程；这里提前拦截并返回中文错误。
+func decodeRequiredHex(name, value string) ([]byte, error) {
+	v := strings.TrimSpace(value)
+	if v == "" {
+		return nil, fmt.Errorf("%s不能为空，请先生成或粘贴对应的密钥/数据", name)
+	}
+	b, err := hex.DecodeString(v)
+	if err != nil {
+		return nil, fmt.Errorf("%s不是有效的 Hex：%v", name, err)
+	}
+	return b, nil
+}
+
 // SM9GenerateEncKey generates SM9 encryption user key pair
 func SM9GenerateEncKey(masterPrivHex string, uid string) SM9KeyResult {
-	masterPrivBytes, err := hex.DecodeString(masterPrivHex)
+	masterPrivBytes, err := decodeRequiredHex("主私钥", masterPrivHex)
 	if err != nil {
 		return SM9KeyResult{Error: "无效的主私钥: " + err.Error()}
 	}
@@ -735,7 +750,7 @@ func SM9GenerateEncKey(masterPrivHex string, uid string) SM9KeyResult {
 
 // SM9GenerateSignKey generates SM9 signing user key pair (hid=0x01).
 func SM9GenerateSignKey(masterPrivHex string, uid string) SM9KeyResult {
-	masterPrivBytes, err := hex.DecodeString(masterPrivHex)
+	masterPrivBytes, err := decodeRequiredHex("主私钥", masterPrivHex)
 	if err != nil {
 		return SM9KeyResult{Error: "无效的主私钥: " + err.Error()}
 	}
@@ -786,7 +801,7 @@ type SM9UnwrapRequest struct {
 
 // SM9WrapKey generates and wraps a random key with the receiver's UID.
 func SM9WrapKey(req SM9WrapRequest) SM9WrapResult {
-	pubBytes, err := hex.DecodeString(req.MasterPublicKey)
+	pubBytes, err := decodeRequiredHex("主公钥", req.MasterPublicKey)
 	if err != nil {
 		return SM9WrapResult{Error: "无效的主公钥: " + err.Error()}
 	}
@@ -808,7 +823,7 @@ func SM9WrapKey(req SM9WrapRequest) SM9WrapResult {
 
 // SM9UnwrapKey unwraps a key with the user's private key.
 func SM9UnwrapKey(req SM9UnwrapRequest) symmetric.CryptoResult {
-	privBytes, err := hex.DecodeString(req.UserPrivateKey)
+	privBytes, err := decodeRequiredHex("用户私钥", req.UserPrivateKey)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的用户私钥: " + err.Error()}
 	}
@@ -816,7 +831,7 @@ func SM9UnwrapKey(req SM9UnwrapRequest) symmetric.CryptoResult {
 	if err != nil {
 		return symmetric.CryptoResult{Error: "解析SM9用户私钥失败: " + err.Error()}
 	}
-	cipherBytes, err := hex.DecodeString(req.Cipher)
+	cipherBytes, err := decodeRequiredHex("封装密文", req.Cipher)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的密文: " + err.Error()}
 	}
@@ -833,7 +848,7 @@ func SM9UnwrapKey(req SM9UnwrapRequest) symmetric.CryptoResult {
 
 // SM9Encrypt encrypts data using SM9 (GM/T 0044.4)
 func SM9Encrypt(req SM9Request) symmetric.CryptoResult {
-	pubBytes, err := hex.DecodeString(req.MasterPublicKey)
+	pubBytes, err := decodeRequiredHex("主公钥", req.MasterPublicKey)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的主公钥: " + err.Error()}
 	}
@@ -841,7 +856,7 @@ func SM9Encrypt(req SM9Request) symmetric.CryptoResult {
 	if err != nil {
 		return symmetric.CryptoResult{Error: "解析SM9加密主公钥失败: " + err.Error()}
 	}
-	dataBytes, err := hex.DecodeString(req.Data)
+	dataBytes, err := decodeRequiredHex("数据", req.Data)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的数据: " + err.Error()}
 	}
@@ -856,7 +871,7 @@ func SM9Encrypt(req SM9Request) symmetric.CryptoResult {
 
 // SM9Decrypt decrypts SM9 ciphertext (GM/T 0044.4)
 func SM9Decrypt(req SM9Request) symmetric.CryptoResult {
-	privBytes, err := hex.DecodeString(req.UserPrivateKey)
+	privBytes, err := decodeRequiredHex("用户私钥", req.UserPrivateKey)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的用户私钥: " + err.Error()}
 	}
@@ -864,7 +879,7 @@ func SM9Decrypt(req SM9Request) symmetric.CryptoResult {
 	if err != nil {
 		return symmetric.CryptoResult{Error: "解析SM9用户私钥失败: " + err.Error()}
 	}
-	dataBytes, err := hex.DecodeString(req.Data)
+	dataBytes, err := decodeRequiredHex("数据", req.Data)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的数据: " + err.Error()}
 	}
@@ -877,7 +892,7 @@ func SM9Decrypt(req SM9Request) symmetric.CryptoResult {
 
 // SM9Sign signs data using SM9 user signing key (GM/T 0044.2)
 func SM9Sign(req SM9SignRequest) symmetric.CryptoResult {
-	privBytes, err := hex.DecodeString(req.UserPrivateKey)
+	privBytes, err := decodeRequiredHex("用户私钥", req.UserPrivateKey)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的用户私钥: " + err.Error()}
 	}
@@ -885,7 +900,7 @@ func SM9Sign(req SM9SignRequest) symmetric.CryptoResult {
 	if err != nil {
 		return symmetric.CryptoResult{Error: "解析SM9签名私钥失败: " + err.Error()}
 	}
-	dataBytes, err := hex.DecodeString(req.Data)
+	dataBytes, err := decodeRequiredHex("数据", req.Data)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的数据: " + err.Error()}
 	}
@@ -899,7 +914,7 @@ func SM9Sign(req SM9SignRequest) symmetric.CryptoResult {
 
 // SM9Verify verifies an SM9 signature (GM/T 0044.2)
 func SM9Verify(req SM9VerifyRequest) symmetric.CryptoResult {
-	pubBytes, err := hex.DecodeString(req.MasterPublicKey)
+	pubBytes, err := decodeRequiredHex("主公钥", req.MasterPublicKey)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的主公钥: " + err.Error()}
 	}
@@ -907,11 +922,11 @@ func SM9Verify(req SM9VerifyRequest) symmetric.CryptoResult {
 	if err != nil {
 		return symmetric.CryptoResult{Error: "解析SM9签名主公钥失败: " + err.Error()}
 	}
-	dataBytes, err := hex.DecodeString(req.Data)
+	dataBytes, err := decodeRequiredHex("数据", req.Data)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的数据: " + err.Error()}
 	}
-	sigBytes, err := hex.DecodeString(req.Signature)
+	sigBytes, err := decodeRequiredHex("签名", req.Signature)
 	if err != nil {
 		return symmetric.CryptoResult{Error: "无效的签名: " + err.Error()}
 	}

@@ -150,6 +150,19 @@ public sealed class ToolView : StackPanel
     {
         if (_busy) return;
 
+        // 本地先做格式校验，避免用户看到引擎返回的英文底层错误。
+        foreach (var field in _fields)
+        {
+            var problem = field.Validate();
+            if (problem is null) continue;
+            _status.Severity = InfoBarSeverity.Error;
+            _status.Title = "输入有误";
+            _status.Message = problem;
+            _status.IsOpen = true;
+            _results.ShowError(problem);
+            return;
+        }
+
         _busy = true;
         _runButton.IsEnabled = false;
         _progress.IsActive = true;
@@ -173,11 +186,11 @@ public sealed class ToolView : StackPanel
         catch (Exception ex)
         {
             _lastResultJson = "";
-            _results.ShowError(ex.Message);
+            _results.ShowError(ErrorText.Friendly(ex.Message));
 
             _status.Severity = InfoBarSeverity.Error;
             _status.Title = "执行失败";
-            _status.Message = ex.Message;
+            _status.Message = ErrorText.Friendly(ex.Message);
             _status.IsOpen = true;
         }
         finally
@@ -284,7 +297,7 @@ public sealed class ToolView : StackPanel
         {
             _status.Severity = InfoBarSeverity.Error;
             _status.Title = "保存失败";
-            _status.Message = ex.Message;
+            _status.Message = ErrorText.Friendly(ex.Message);
             _status.IsOpen = true;
         }
     }

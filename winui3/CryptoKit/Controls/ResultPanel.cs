@@ -149,7 +149,7 @@ public sealed class ResultPanel : StackPanel
                 IsOpen = true,
                 IsClosable = false,
                 Title = "执行失败",
-                Message = string.IsNullOrWhiteSpace(error) ? "引擎返回失败，但未提供错误信息。" : error,
+                Message = string.IsNullOrWhiteSpace(error) ? "引擎返回失败，但未提供错误信息。" : ErrorText.Friendly(error),
             });
         }
         else if (!string.IsNullOrWhiteSpace(error))
@@ -160,7 +160,7 @@ public sealed class ResultPanel : StackPanel
                 IsOpen = true,
                 IsClosable = false,
                 Title = "提示",
-                Message = error,
+                Message = ErrorText.Friendly(error),
             });
         }
 
