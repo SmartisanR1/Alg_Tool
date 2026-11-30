@@ -135,7 +135,7 @@ public sealed class ToolView : StackPanel
 
         var actions = Ui.ButtonRow(Ui.CopyButton(() => _lastResultJson, "复制 JSON"), save, BuildSendButton());
         var header = Ui.Row(
-            new TextBlock { Text = "结果", FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold },
+            new TextBlock { Text = "结果", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
             actions);
 
         body.Children.Add(header);

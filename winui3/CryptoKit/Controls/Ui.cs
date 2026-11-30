@@ -32,7 +32,7 @@ public static class Ui
     }
 
     public static TextBlock Title(string text, double size = 22)
-        => new() { Text = text, FontSize = size, FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        => new() { Text = text, FontSize = size, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
 
     public static TextBlock Subtitle(string text)
         => new() { Text = text, FontSize = 13, Opacity = 0.66, TextWrapping = TextWrapping.Wrap };
@@ -155,7 +155,6 @@ public static class Ui
             tb.TextWrapping = TextWrapping.Wrap;
             tb.MinHeight = 40 + rows * 18;
             tb.MaxHeight = 320;
-            tb.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         }
         if (mono)
         {
@@ -185,7 +184,7 @@ public static class Ui
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.Children.Add(left);
-        Grid.SetColumn(right, 1);
+        right.SetValue(Grid.ColumnProperty, 1);
         g.Children.Add(right);
         return g;
     }

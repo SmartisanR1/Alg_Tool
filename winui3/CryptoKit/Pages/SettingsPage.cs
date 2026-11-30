@@ -78,7 +78,7 @@ public sealed class SettingsPage : Page
         {
             Text = "引擎状态",
             FontSize = 16,
-            FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(_engineState);
         sp.Children.Add(_engineDetail);
@@ -95,7 +95,7 @@ public sealed class SettingsPage : Page
         {
             Text = "版本",
             FontSize = 16,
-            FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(new TextBlock
         {
@@ -114,7 +114,7 @@ public sealed class SettingsPage : Page
         {
             Text = "调用日志",
             FontSize = 16,
-            FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(Ui.Subtitle("最近 200 次调用（仅方法、耗时、成败；不含密钥与请求内容）。"));
 
@@ -136,7 +136,7 @@ public sealed class SettingsPage : Page
         {
             Text = "外观",
             FontSize = 16,
-            FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(Ui.Subtitle("跟随系统 / 浅色 / 深色；也可点击标题栏右侧的主题按钮。"));
         sp.Children.Add(Ui.Button("切换主题", (_, __) => _cycleTheme()));
@@ -150,7 +150,7 @@ public sealed class SettingsPage : Page
         {
             Text = "安全说明",
             FontSize = 16,
-            FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(Ui.Subtitle(
             "所有计算在本机完成，密钥、口令与明文只在内存中处理，不上传网络；" +
@@ -168,7 +168,7 @@ public sealed class SettingsPage : Page
         {
             Text = "相关文件",
             FontSize = 16,
-            FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(Ui.Hint(_settings.SettingsPath));
         sp.Children.Add(Ui.ButtonRow(

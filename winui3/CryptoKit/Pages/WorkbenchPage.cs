@@ -62,7 +62,7 @@ public sealed class WorkbenchPage : Page
         {
             Text = "CryptoKit",
             FontSize = 34,
-            FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(new TextBlock
         {
@@ -93,7 +93,7 @@ public sealed class WorkbenchPage : Page
     private FrameworkElement BuildEngineCard()
     {
         var sp = Ui.Stack(8);
-        sp.Children.Add(new TextBlock { Text = "引擎状态", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+        sp.Children.Add(new TextBlock { Text = "引擎状态", FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         sp.Children.Add(_engineState);
         sp.Children.Add(_engineDetail);
 
@@ -111,7 +111,7 @@ public sealed class WorkbenchPage : Page
         {
             Text = "最近使用",
             FontSize = 16,
-            FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -139,7 +139,7 @@ public sealed class WorkbenchPage : Page
     private FrameworkElement BuildQuickTools()
     {
         var sp = Ui.Stack(10);
-        sp.Children.Add(new TextBlock { Text = "常用工具", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+        sp.Children.Add(new TextBlock { Text = "常用工具", FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var method in new[] { "Hash", "AESEncrypt", "SM2Sign", "SM4Encrypt", "MLKEMKeyGen", "GenerateRandom", "TLSConnect", "GeneratePINBlock" })
@@ -164,7 +164,7 @@ public sealed class WorkbenchPage : Page
     private FrameworkElement BuildGroups()
     {
         var sp = Ui.Stack(10);
-        sp.Children.Add(new TextBlock { Text = "算法分组", FontSize = 16, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+        sp.Children.Add(new TextBlock { Text = "算法分组", FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
 
         var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -206,7 +206,7 @@ public sealed class WorkbenchPage : Page
         {
             Text = group.Title,
             FontSize = 15,
-            FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
         });
         sp.Children.Add(head);
         sp.Children.Add(Ui.Subtitle(group.Description));
@@ -224,7 +224,7 @@ public sealed class WorkbenchPage : Page
     private FrameworkElement BuildSecurityNote()
     {
         var sp = Ui.Stack(6);
-        sp.Children.Add(new TextBlock { Text = "安全说明", FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+        sp.Children.Add(new TextBlock { Text = "安全说明", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         sp.Children.Add(Ui.Subtitle(
             "所有密钥、口令与明文只在内存中处理，不写入磁盘、不上传网络。关闭窗口即结束引擎进程。" +
             "ECB 模式与 RSA-1024 仅用于兼容旧系统，生产环境请使用 AEAD 模式与 2048 位以上密钥。"));

@@ -3,6 +3,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using CryptoKit.Catalog;
 using CryptoKit.Controls;
 using CryptoKit.Pages;
@@ -61,10 +62,8 @@ public sealed partial class MainWindow : Window
         }
         catch { /* 忽略：退回系统默认标题栏 */ }
 
-        // 最小尺寸：保证两栏工具视图在窄窗口 / 150% DPI 下不被挤压。
-        // 注意：AppWindow 没有 MinSize，WinUI3 用 Window.MinWidth/MinHeight（DIP）。
-        try { MinWidth = 1080; MinHeight = 640; }
-        catch { /* 忽略：平台不支持时保持默认 */ }
+        // 说明：AppWindow.MinSize 不存在，Window.MinWidth/MinHeight 属实验性 API，
+        // 稳定版不可用；初始尺寸在下方钳制到不小于 1080×640，运行中由布局自适应。
 
         // 恢复窗口：上次最大化则继续最大化（首次启动默认最大化，铺满屏幕）；
         // 否则恢复保存的尺寸，并钳制在当前显示器工作区内（分辨率变小/设置残留不导致窗口开不全）
