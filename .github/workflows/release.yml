@@ -102,12 +102,25 @@ jobs:
           }
           Write-Host "冒烟测试通过：主窗口出现，Title='$title'"
 
-          # 主窗口在时，引擎子进程必须已被拉起，否则算法功能会全部失败
-          $engine = Get-Process -Name "CryptoKitEngine" -ErrorAction SilentlyContinue
+          # 主窗口在时，引擎子进程必须已被拉起，否则算法功能会全部失败。
+          # 引擎启动失败只会弹 ContentDialog、CI 看不到，因此给一点重试窗口并打印诊断。
+          $engine = $null
+          $engineDeadline = (Get-Date).AddSeconds(15)
+          while ((Get-Date) -lt $engineDeadline) {
+            $engine = Get-Process -Name "CryptoKitEngine" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($engine) { break }
+            $p.Refresh()
+            if ($p.HasExited) { break }
+            Start-Sleep -Milliseconds 500
+          }
           if (-not $engine) {
+            $diag = @()
+            $diag += "同目录引擎文件存在: $(Test-Path (Join-Path $dir 'CryptoKitEngine.exe'))"
+            if (Test-Path $log) { $diag += "startup-error.log:`n$(Get-Content $log -Raw)" }
+            $diag += "当前 CryptoKit 进程: $((Get-Process | Where-Object { $_.ProcessName -like 'CryptoKit*' } | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) -join ', ')"
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
             & $cleanup
-            throw "冒烟测试失败：主窗口出现但 CryptoKitEngine.exe 未运行，算法功能将全部不可用"
+            throw "冒烟测试失败：主窗口出现但 CryptoKitEngine.exe 未运行，算法功能将全部不可用`n$($diag -join "`n")"
           }
           Write-Host "引擎子进程正常：PID=$($engine.Id)"
 
