@@ -96,8 +96,8 @@ public sealed partial class MainWindow : Window
         WireSearch();
         WireShortcuts();
 
-        // 默认选中「工作台」
-        Navigate("home");
+        // 无首页：直接打开最高频的哈希工具，减少一次无意义点击
+        Navigate("hash");
     }
 
     // ── 导航 ──────────────────────────────────────────────────────────
@@ -107,7 +107,6 @@ public sealed partial class MainWindow : Window
         NavView.MenuItems.Clear();
         NavView.FooterMenuItems.Clear();
 
-        NavView.MenuItems.Add(NavItem("工作台", "home", "\uE80F"));
         foreach (var group in ToolCatalog.Groups)
             NavView.MenuItems.Add(NavItem(group.Title, group.Tag, group.Glyph));
 
@@ -131,15 +130,6 @@ public sealed partial class MainWindow : Window
 
     private void Navigate(string tag)
     {
-        // 工作台没有输入状态，每次重建以刷新「最近使用」；算法页全部缓存。
-        if (tag == "home")
-        {
-            _pages.Remove(tag);
-            ContentFrame.Content = CreatePage(tag);
-            SyncNavSelection(tag);
-            return;
-        }
-
         if (!_pages.TryGetValue(tag, out var page))
         {
             page = CreatePage(tag);
@@ -152,10 +142,9 @@ public sealed partial class MainWindow : Window
 
     private object CreatePage(string tag) => tag switch
     {
-        "home" => new WorkbenchPage(_engine, _settings, Navigate, spec => OpenTool(spec)),
         "settings" => new SettingsPage(_engine, _settings, CycleTheme),
         _ when ToolCatalog.Groups.Any(g => g.Tag == tag)
-            => new ToolGroupPage(ToolCatalog.Group(tag), _engine, SendTo),
+            => new ToolGroupPage(ToolCatalog.Group(tag), _engine, _settings, SendTo),
         _ => new PlaceholderPage(TitleFor(tag)),
     };
 

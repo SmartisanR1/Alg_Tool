@@ -7,15 +7,16 @@ using CryptoKit.Services;
 namespace CryptoKit.Pages;
 
 /// <summary>
-/// 一个导航分组对应一个页面：左侧工具列表，右侧通用工具面板。
-/// 工具面板实例会被缓存，切换工具时保留输入与结果。
+/// 分组工具页：左侧工具列表（最近使用置顶 + 筛选），右侧工具面板。
+/// 工具面板按方法缓存，切换工具保留输入与结果。
 /// </summary>
 public sealed class ToolGroupPage : Page
 {
     private readonly GroupSpec _group;
     private readonly EngineClient _engine;
-    private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
+    private readonly AppSettings _settings;
     private readonly List<ToolSpec> _tools;
+    private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
 
     private readonly ListBox _list = new();
     private readonly ScrollViewer _scroll = new();
@@ -25,14 +26,12 @@ public sealed class ToolGroupPage : Page
     private ToolSpec? _current;
     private bool _suppress;
 
-    /// <summary>当前工具面板（供全局 Ctrl+Shift+C 复制结果）。</summary>
-    public ToolView? CurrentView
-        => _current is not null && _views.TryGetValue(_current.Method, out var view) ? view : null;
-
-    public ToolGroupPage(GroupSpec group, EngineClient engine, Action<ToolSpec, IReadOnlyDictionary<string, string>>? sendTo = null)
+    public ToolGroupPage(GroupSpec group, EngineClient engine, AppSettings settings,
+        Action<ToolSpec, IReadOnlyDictionary<string, string>>? sendTo = null)
     {
         _group = group;
         _engine = engine;
+        _settings = settings;
         _sendTo = sendTo;
         _tools = ToolCatalog.ByGroup(group.Tag).ToList();
 
@@ -40,47 +39,48 @@ public sealed class ToolGroupPage : Page
         if (_tools.Count > 0) SelectTool(_tools[0]);
     }
 
+    /// <summary>当前工具面板（供全局 Ctrl+Shift+C 复制结果）。</summary>
+    public ToolView? CurrentView
+        => _current is not null && _views.TryGetValue(_current.Method, out var view) ? view : null;
+
     private FrameworkElement Build()
     {
         var root = new Grid { Margin = new Thickness(16, 10, 16, 12) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        var header = new StackPanel { Spacing = 3, Margin = new Thickness(0, 0, 0, 8) };
+        var header = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 0, 8) };
         header.Children.Add(Ui.Title(_group.Title, 18));
-        header.Children.Add(Ui.Subtitle(_group.Description));
-        header.Children.Add(Ui.Hint($"共 {_tools.Count} 个工具 · Ctrl+Enter 执行 · 结果可复制或保存"));
+        header.Children.Add(Ui.Subtitle($"{_group.Description} · {_tools.Count} 个工具"));
         Grid.SetRow(header, 0);
         root.Children.Add(header);
 
         var body = new Grid { ColumnSpacing = 12 };
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(body, 1);
         root.Children.Add(body);
 
-        // ── 左侧工具列表 ──
-        var left = new Grid { RowSpacing = 8 };
-        left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        // ── 左侧：最近使用 + 筛选 + 工具列表 ──
+        var left = new StackPanel { Spacing = 8 };
 
-        var filter = new TextBox { PlaceholderText = "筛选工具…" };
+        var recent = BuildRecent();
+        if (recent is not null) left.Children.Add(recent);
+
+        var filter = new TextBox { PlaceholderText = "筛选工具…", FontSize = 13 };
         filter.TextChanged += (_, __) => Populate(filter.Text);
         left.Children.Add(filter);
 
         _list.SelectionChanged += OnSelectionChanged;
         _list.HorizontalAlignment = HorizontalAlignment.Stretch;
         _list.VerticalAlignment = VerticalAlignment.Stretch;
-        Grid.SetRow(_list, 1);
         left.Children.Add(_list);
-
+        Grid.SetColumn(left, 0);
         body.Children.Add(left);
 
-        // ── 右侧工具面板 ──
+        // ── 右侧：工具面板 ──
         _host.Spacing = 10;
         _host.HorizontalAlignment = HorizontalAlignment.Stretch;
-        _host.Margin = new Thickness(0, 0, 0, 16);
-
         _scroll.Content = _host;
         _scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         _scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
@@ -89,6 +89,35 @@ public sealed class ToolGroupPage : Page
 
         Populate("");
         return root;
+    }
+
+    /// <summary>本组内最近使用的工具，最多 5 个，作为一行快捷入口。</summary>
+    private FrameworkElement? BuildRecent()
+    {
+        var methods = _settings.RecentTools
+            .Where(m => _tools.Any(t => t.Method.Equals(m, StringComparison.OrdinalIgnoreCase)))
+            .Take(5)
+            .ToList();
+        if (methods.Count == 0) return null;
+
+        var panel = new StackPanel { Spacing = 6 };
+        panel.Children.Add(Ui.Hint("最近使用"));
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        foreach (var method in methods)
+        {
+            var spec = ToolCatalog.Find(method);
+            if (spec is null) continue;
+            var b = new Button { Content = spec.Title, FontSize = 12, Padding = new Thickness(10, 4, 10, 4) };
+            b.Click += (_, __) => SelectTool(spec);
+            row.Children.Add(b);
+        }
+        panel.Children.Add(new ScrollViewer
+        {
+            Content = row,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        });
+        return Ui.Card(panel, 10);
     }
 
     private void Populate(string filter)
@@ -103,12 +132,27 @@ public sealed class ToolGroupPage : Page
                 !tool.SearchText.Contains(query, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            _list.Items.Add(new ListBoxItem
+            var item = new ListBoxItem
             {
-                Content = tool.Title,
                 Tag = tool,
-                Padding = new Thickness(10, 8, 10, 8),
-            });
+                Padding = new Thickness(10, 7, 10, 7),
+                Content = new StackPanel
+                {
+                    Spacing = 2,
+                    Children =
+                    {
+                        new TextBlock { Text = tool.Title, FontSize = 13 },
+                        new TextBlock
+                        {
+                            Text = tool.Method,
+                            FontSize = 11,
+                            FontFamily = Ui.Mono,
+                            Opacity = 0.5,
+                        },
+                    },
+                },
+            };
+            _list.Items.Add(item);
         }
 
         _suppress = false;
@@ -166,7 +210,7 @@ public sealed class ToolGroupPage : Page
         catch { /* 控件尚未加载时忽略 */ }
     }
 
-    /// <summary>供全局搜索 / 发送到直接跳转到某个工具，并可预填首个参数。</summary>
+    /// <summary>供全局搜索 / 发送到直接跳转到某个工具，并可预填结果字段。</summary>
     public void SelectTool(ToolSpec spec, IReadOnlyDictionary<string, string>? payload = null)
     {
         foreach (var item in _list.Items.OfType<ListBoxItem>())
