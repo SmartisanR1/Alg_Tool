@@ -18,6 +18,14 @@ import re
 import sys
 from pathlib import Path
 
+# Windows runners 的控制台默认编码是 cp1252，直接 print 中文会抛
+# UnicodeEncodeError（与覆盖率本身无关）。统一切到 UTF-8，本地与 CI 行为一致。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass  # 老版本 Python 或不可重配的流：保持原样
+
 ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ROOT / "engine" / "engine.go"
 CATALOG = ROOT / "winui3" / "CryptoKit" / "Catalog" / "ToolCatalog.cs"

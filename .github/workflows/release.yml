@@ -48,6 +48,8 @@ jobs:
 
       # 覆盖率护栏：新增引擎方法必须同步登记到 ToolCatalog，否则发布失败
       - name: 校验 WinUI3 界面覆盖率
+        env:
+          PYTHONIOENCODING: utf-8
         run: python winui3/tools/check_coverage.py
 
       # C# WinUI3 前端（便携自包含，与 winui3/build.ps1 一致；原生 WinUI3 需显式 Platform=x64）
