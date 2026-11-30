@@ -69,6 +69,10 @@ winui3/CryptoKit/       # C# WinUI3 项目
 
 ## C# WinUI3 约定（新增页面必读）
 
+- **声明式工具目录**：单步引擎方法不要另写 XAML 页面，在 `winui3/CryptoKit/Catalog/ToolCatalog.cs` 用 `O/P/N(...)` 登记 `ToolSpec`，由 `Controls/ToolView.cs` + `ResultPanel.cs` 通用渲染。方法名必须与 `engine/engine.go` 完全一致。
+- **覆盖率护栏**：新增/删除引擎方法后运行 `python3 winui3/tools/check_coverage.py`（CI 用 `python`），并用 `--matrix winui3/FEATURE_MATRIX.md` 重新生成矩阵。内部辅助方法需加入脚本的 `INTERNAL` 集合并写明理由。
+- **导航与页面缓存**：`MainWindow` 按 `ToolCatalog.Groups` 生成导航项，页面实例按 Tag 缓存在 `_pages`；新增分组只需改 Catalog，不要改 XAML 菜单。
+
 - **页面模板**：参照 `Pages/HashPage.xaml(.cs)` —— 构造函数注入 `EngineClient`，按钮点击里 `await _engine.CallAsync<T>("方法名", 请求对象)`。
 - **请求/结果字段名**：与 Go 端 JSON tag 完全一致（`Models/EngineModels.cs` 已定义 `CryptoResult`/`ToolResult`，其余结果类型按需补充）。
 - **文件选择**：用 WinUI3 原生 `FileOpenPicker` / `FileSavePicker`（**不再经 Go**），拿到路径后传给引擎的文件类方法。

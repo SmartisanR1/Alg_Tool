@@ -1299,7 +1299,26 @@ func GenerateCertificate(req CertGenRequest) ToolResult {
 	return ToolResult{Success: true, Data: string(certPEM)}
 }
 
+// CSRResult 是 CSR 生成结果：同时返回 CSR、私钥和公钥，便于完成
+// “生成密钥 → 保存私钥 → 提交 CSR”的完整流程。
+type CSRResult struct {
+	Success    bool   `json:"success"`
+	CSR        string `json:"csr"`
+	PrivateKey string `json:"privateKey"`
+	PublicKey  string `json:"publicKey"`
+	Error      string `json:"error"`
+}
+
 func GenerateCSR(req CSRRequest) ToolResult {
+	res := GenerateCSRWithKey(req)
+	if !res.Success {
+		return ToolResult{Error: res.Error}
+	}
+	return ToolResult{Success: true, Data: res.CSR}
+}
+
+// GenerateCSRWithKey 生成 CSR 并返回配套密钥。
+func GenerateCSRWithKey(req CSRRequest) CSRResult {
 	var priv interface{}
 	var err error
 
@@ -1313,9 +1332,8 @@ func GenerateCSR(req CSRRequest) ToolResult {
 	default:
 		priv, err = rsa.GenerateKey(rand.Reader, 2048)
 	}
-
 	if err != nil {
-		return ToolResult{Error: "生成私钥失败: " + err.Error()}
+		return CSRResult{Error: "生成私钥失败: " + err.Error()}
 	}
 
 	subj := pkix.Name{
@@ -1327,35 +1345,87 @@ func GenerateCSR(req CSRRequest) ToolResult {
 		OrganizationalUnit: []string{req.OU},
 	}
 
-	template := x509.CertificateRequest{
-		Subject:            subj,
-		SignatureAlgorithm: 0, // Automatically choose
-	}
-
 	var csrBytes []byte
 	if req.Algo == "SM2" {
 		privKey, ok := priv.(*sm2.PrivateKey)
 		if !ok {
-			return ToolResult{Error: "内部错误: 无法获取 SM2 私钥"}
+			return CSRResult{Error: "内部错误: 无法获取 SM2 私钥"}
 		}
-
-		smxTemplate := smx509.CertificateRequest{
-			Subject:            subj,
-			SignatureAlgorithm: 0, // Automatically choose
-		}
+		smxTemplate := smx509.CertificateRequest{Subject: subj}
 		csrBytes, err = smx509.CreateCertificateRequest(rand.Reader, &smxTemplate, privKey)
 		if err != nil {
-			return ToolResult{Error: "创建 SM2 CSR 失败: " + err.Error()}
+			return CSRResult{Error: "创建 SM2 CSR 失败: " + err.Error()}
 		}
 	} else {
+		template := x509.CertificateRequest{Subject: subj}
 		csrBytes, err = x509.CreateCertificateRequest(rand.Reader, &template, priv)
 		if err != nil {
-			return ToolResult{Error: "创建 CSR 失败: " + err.Error()}
+			return CSRResult{Error: "创建 CSR 失败: " + err.Error()}
 		}
 	}
 
-	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csrBytes})
-	return ToolResult{Success: true, Data: string(pemBytes)}
+	privPEM, err := marshalPrivateKeyPEM(priv, req.Algo)
+	if err != nil {
+		return CSRResult{Error: "序列化私钥失败: " + err.Error()}
+	}
+	pubPEM, err := marshalPublicKeyPEM(priv, req.Algo)
+	if err != nil {
+		return CSRResult{Error: "序列化公钥失败: " + err.Error()}
+	}
+
+	return CSRResult{
+		Success:    true,
+		CSR:        string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csrBytes})),
+		PrivateKey: privPEM,
+		PublicKey:  pubPEM,
+	}
+}
+
+// marshalPrivateKeyPEM 按算法输出 RSA/EC/SM2 私钥 PEM。
+func marshalPrivateKeyPEM(priv interface{}, algo string) (string, error) {
+	switch key := priv.(type) {
+	case *sm2.PrivateKey:
+		der, err := smx509.MarshalSM2PrivateKey(key)
+		if err != nil {
+			return "", err
+		}
+		return string(pem.EncodeToMemory(&pem.Block{Type: "SM2 PRIVATE KEY", Bytes: der})), nil
+	case *rsa.PrivateKey:
+		return string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})), nil
+	case *ecdsa.PrivateKey:
+		der, err := x509.MarshalECPrivateKey(key)
+		if err != nil {
+			return "", err
+		}
+		return string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})), nil
+	default:
+		return "", fmt.Errorf("不支持的私钥类型: %T", priv)
+	}
+}
+
+// marshalPublicKeyPEM 输出 PKIX 公钥 PEM。
+func marshalPublicKeyPEM(priv interface{}, algo string) (string, error) {
+	var pub interface{}
+	switch key := priv.(type) {
+	case *sm2.PrivateKey:
+		pub = &key.PublicKey
+		der, err := smx509.MarshalPKIXPublicKey(pub)
+		if err != nil {
+			return "", err
+		}
+		return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})), nil
+	case *rsa.PrivateKey:
+		pub = &key.PublicKey
+	case *ecdsa.PrivateKey:
+		pub = &key.PublicKey
+	default:
+		return "", fmt.Errorf("不支持的私钥类型: %T", priv)
+	}
+	der, err := x509.MarshalPKIXPublicKey(pub)
+	if err != nil {
+		return "", err
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})), nil
 }
 
 func ParseCertificate(pemStr string) ToolResult {

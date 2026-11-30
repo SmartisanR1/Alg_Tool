@@ -16,6 +16,12 @@ public partial class App : Application
 {
     public static Window? MainAppWindow { get; private set; }
 
+    /// <summary>
+    /// 主窗口原生句柄。WinUI3 的 FileOpenPicker / FileSavePicker 必须通过
+    /// InitializeWithWindow 绑定到窗口，否则在桌面应用中调用会抛异常。
+    /// </summary>
+    public static nint WindowHandle { get; private set; }
+
     private readonly AppSettings _settings = new();
     private readonly EngineClient _engine = new();
 
@@ -36,6 +42,7 @@ public partial class App : Application
             _settings.Load();
 
             MainAppWindow = new MainWindow(_engine, _settings);
+            WindowHandle = WinRT.Interop.WindowNative.GetWindowHandle(MainAppWindow);
             MainAppWindow.Activate();
         }
         catch (Exception ex)

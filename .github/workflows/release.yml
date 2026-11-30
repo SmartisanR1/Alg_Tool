@@ -38,6 +38,18 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Go 侧静态检查：编译、vet、PQC 测试向量
+      - name: Go 构建与静态检查
+        shell: bash
+        run: |
+          go build ./...
+          go vet ./...
+          go test ./crypto/pqc/...
+
+      # 覆盖率护栏：新增引擎方法必须同步登记到 ToolCatalog，否则发布失败
+      - name: 校验 WinUI3 界面覆盖率
+        run: python winui3/tools/check_coverage.py
+
       # C# WinUI3 前端（便携自包含，与 winui3/build.ps1 一致；原生 WinUI3 需显式 Platform=x64）
       - name: 编译 C# WinUI3 前端
         run: dotnet publish winui3/CryptoKit/CryptoKit.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -o publish

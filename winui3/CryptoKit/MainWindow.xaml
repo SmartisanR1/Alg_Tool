@@ -27,7 +27,19 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- 中间为标题栏拖拽区（SetTitleBar 自动处理） -->
+            <!-- 全局工具搜索（Ctrl+K）。菜单项由代码按 ToolCatalog 分组生成，
+                 XAML 只放这一个固定控件，避免分组增减时改两处。 -->
+            <AutoSuggestBox x:Name="ToolSearch"
+                            Grid.Column="1"
+                            Width="380"
+                            Height="30"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            PlaceholderText="搜索工具（Ctrl+K）"
+                            TextMemberPath="Title"
+                            DisplayMemberPath="Title"
+                            UpdateTextOnSelect="False"
+                            AutomationProperties.Name="全局工具搜索"/>
 
             <Button x:Name="ThemeButton"
                     Grid.Column="2"
@@ -54,35 +66,8 @@
             AlwaysShowHeader="False"
             SelectionChanged="OnNavSelectionChanged">
 
-            <NavigationView.MenuItems>
-                <!-- 图标一律用 FontIcon + MDL2 字形码，不要用 Icon="字符串"（XAML 的
-                     IconElement 字符串转换在部分 Symbol 枚举上会抛 XamlParseException，
-                     导致主窗口初始化失败） -->
-                <NavigationViewItem Content="工作台" Tag="home">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" FontFamily="Segoe MDL2 Assets"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="摘要 / MAC" Tag="hash">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8A5;" FontFamily="Segoe MDL2 Assets"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="密钥工具" Tag="keys">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8D7;" FontFamily="Segoe MDL2 Assets"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="对称算法" Tag="symmetric">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" FontFamily="Segoe MDL2 Assets"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="公钥 / 国密" Tag="asymmetric">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEB95;" FontFamily="Segoe MDL2 Assets"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="后量子" Tag="pqc">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE909;" FontFamily="Segoe MDL2 Assets"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="编码转换" Tag="tools">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8AB;" FontFamily="Segoe MDL2 Assets"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="报文 · 协议联调" Tag="packet">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE774;" FontFamily="Segoe MDL2 Assets"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-            </NavigationView.MenuItems>
+            <!-- 导航项在 MainWindow.BuildNavigation() 中按 ToolCatalog.Groups 生成，
+                 图标统一用 FontIcon + MDL2 字形码（避免 Symbol 枚举的 XAML 解析问题）。 -->
 
             <Frame x:Name="ContentFrame"/>
         </NavigationView>

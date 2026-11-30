@@ -18,18 +18,32 @@ public sealed class EngineClient : IDisposable
 {
     private const string EngineExe = "CryptoKitEngine.exe";
 
+    /// <summary>普通算法调用的默认超时。</summary>
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(60);
+
     private Process? _process;
     private StreamWriter? _stdin;
     private readonly object _writeLock = new();
     private long _nextId;
+    private bool _disposed;
 
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> _pending = new();
+    private readonly Queue<EngineCallLog> _log = new();
+    private const int MaxLogEntries = 200;
+
+    /// <summary>引擎进程意外退出时触发（参数为中文提示）。</summary>
+    public event EventHandler<string>? Crashed;
+
+    /// <summary>每次调用结束后触发，供设置页展示调用日志。</summary>
+    public event Action<EngineCallLog>? CallLogged;
 
     public bool IsRunning => _process is { HasExited: false };
 
     /// <summary>启动引擎子进程。引擎必须与本程序位于同一目录。</summary>
     public void Start()
     {
+        if (IsRunning) return;
+
         var exe = ResolveEnginePath();
         if (!File.Exists(exe))
             throw new FileNotFoundException($"未找到密码引擎 {EngineExe}，请确认与主程序放在同一目录。", exe);
@@ -45,15 +59,26 @@ public sealed class EngineClient : IDisposable
             CreateNoWindow = true,
         };
 
-        _process = new Process { StartInfo = psi };
-        if (!_process.Start())
+        var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        proc.Exited += (_, __) => OnProcessExited(proc);
+
+        if (!proc.Start())
             throw new InvalidOperationException("无法启动密码引擎进程。");
 
-        _stdin = _process.StandardInput;
+        _process = proc;
+        _stdin = proc.StandardInput;
+        _disposed = false;
 
         // 读取响应循环 + stderr 排空（防止缓冲区填满导致死锁）
-        _ = Task.Run(ReadLoopAsync);
-        _ = Task.Run(DrainStderrAsync);
+        _ = Task.Run(() => ReadLoopAsync(proc));
+        _ = Task.Run(() => DrainStderrAsync(proc));
+    }
+
+    /// <summary>重启引擎（崩溃恢复）。</summary>
+    public void Restart()
+    {
+        StopProcess();
+        Start();
     }
 
     /// <summary>
@@ -80,8 +105,12 @@ public sealed class EngineClient : IDisposable
         return Path.Combine(AppContext.BaseDirectory, EngineExe);
     }
 
-    /// <summary>调用引擎方法，返回 result 的原始 JSON 元素。</summary>
+    /// <summary>调用引擎方法，返回 result 的原始 JSON 元素（默认 60 秒超时）。</summary>
     public Task<JsonElement> CallAsync(string method, params object?[] args)
+        => CallRawAsync(method, DefaultTimeout, args);
+
+    /// <summary>带超时调用引擎方法。</summary>
+    public async Task<JsonElement> CallRawAsync(string method, TimeSpan timeout, params object?[] args)
     {
         EnsureStarted();
 
@@ -89,14 +118,35 @@ public sealed class EngineClient : IDisposable
         var tcs = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = tcs;
 
-        var payload = JsonSerializer.Serialize(new { id, method, @params = args });
-        lock (_writeLock)
+        var sw = Stopwatch.StartNew();
+        try
         {
-            _stdin!.WriteLine(payload);
-            _stdin.Flush();
-        }
+            var payload = JsonSerializer.Serialize(new { id, method, @params = args });
+            lock (_writeLock)
+            {
+                if (_stdin is null)
+                    throw new EngineException("密码引擎的输入通道已关闭。");
+                _stdin.WriteLine(payload);
+                _stdin.Flush();
+            }
 
-        return tcs.Task;
+            var result = await tcs.Task.WaitAsync(timeout).ConfigureAwait(false);
+            Record(method, sw.ElapsedMilliseconds, true, "");
+            return result;
+        }
+        catch (TimeoutException)
+        {
+            _pending.TryRemove(id, out _);
+            var message = $"调用 {method} 超时（{timeout.TotalSeconds:0} 秒）。若是后量子或性能测试，请适当增大超时。";
+            Record(method, sw.ElapsedMilliseconds, false, "超时");
+            throw new TimeoutException(message);
+        }
+        catch (Exception ex)
+        {
+            _pending.TryRemove(id, out _);
+            Record(method, sw.ElapsedMilliseconds, false, ex.Message);
+            throw;
+        }
     }
 
     /// <summary>调用引擎方法并反序列化为指定结果类型。</summary>
@@ -107,8 +157,17 @@ public sealed class EngineClient : IDisposable
     /// </remarks>
     public async Task<T> CallAsync<T>(string method, params object?[] args)
     {
-        var element = await CallAsync(method, args).ConfigureAwait(false);
-        return element.Deserialize<T>(DeserializeOptions) ?? throw new JsonException($"无法反序列化 {method} 的返回值为 {typeof(T).Name}");
+        var element = await CallRawAsync(method, DefaultTimeout, args).ConfigureAwait(false);
+        return element.Deserialize<T>(DeserializeOptions)
+               ?? throw new JsonException($"无法反序列化 {method} 的返回值为 {typeof(T).Name}");
+    }
+
+    /// <summary>带超时并反序列化。</summary>
+    public async Task<T> CallAsync<T>(string method, TimeSpan timeout, params object?[] args)
+    {
+        var element = await CallRawAsync(method, timeout, args).ConfigureAwait(false);
+        return element.Deserialize<T>(DeserializeOptions)
+               ?? throw new JsonException($"无法反序列化 {method} 的返回值为 {typeof(T).Name}");
     }
 
     private static readonly JsonSerializerOptions DeserializeOptions = new()
@@ -116,9 +175,9 @@ public sealed class EngineClient : IDisposable
         PropertyNameCaseInsensitive = true,
     };
 
-    private async Task ReadLoopAsync()
+    private async Task ReadLoopAsync(Process proc)
     {
-        var reader = _process!.StandardOutput;
+        var reader = proc.StandardOutput;
         while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
@@ -153,48 +212,113 @@ public sealed class EngineClient : IDisposable
         catch (JsonException ex)
         {
             // 单行解析失败不拖垮整个读取循环
-            System.Diagnostics.Debug.WriteLine($"[EngineClient] 解析失败: {ex.Message}");
+            Debug.WriteLine($"[EngineClient] 解析失败: {ex.Message}");
         }
     }
 
-    private void DrainStderrAsync()
+    private void DrainStderrAsync(Process proc)
     {
-        var reader = _process!.StandardError;
+        var reader = proc.StandardError;
         while (reader.ReadLine() is { } line)
         {
-            System.Diagnostics.Debug.WriteLine($"[engine] {line}");
+            Debug.WriteLine($"[engine] {line}");
         }
+    }
+
+    private void OnProcessExited(Process proc)
+    {
+        if (!ReferenceEquals(proc, _process)) return;
+        FailPending("密码引擎进程已退出，请重新执行；若持续失败请到设置页重启引擎。");
+        if (!_disposed)
+            Crashed?.Invoke(this, "密码引擎进程意外退出，可在「设置 · 关于」重启引擎。");
+    }
+
+    private void FailPending(string reason)
+    {
+        foreach (var key in _pending.Keys)
+        {
+            if (_pending.TryRemove(key, out var tcs))
+                tcs.TrySetException(new EngineException(reason));
+        }
+    }
+
+    private void Record(string method, long elapsedMs, bool success, string error)
+    {
+        var entry = new EngineCallLog
+        {
+            Time = DateTime.Now,
+            Method = method,
+            ElapsedMs = elapsedMs,
+            Success = success,
+            Error = error,
+        };
+
+        lock (_log)
+        {
+            _log.Enqueue(entry);
+            while (_log.Count > MaxLogEntries) _log.Dequeue();
+        }
+
+        try { CallLogged?.Invoke(entry); } catch { /* 监听方异常不影响调用 */ }
+    }
+
+    /// <summary>最近的调用日志（按时间正序）。</summary>
+    public IReadOnlyList<EngineCallLog> RecentCalls
+    {
+        get { lock (_log) return _log.ToArray(); }
+    }
+
+    public void ClearLog()
+    {
+        lock (_log) _log.Clear();
     }
 
     private void EnsureStarted()
     {
         if (!IsRunning)
-            throw new InvalidOperationException("密码引擎未运行。");
+            throw new EngineException("密码引擎未运行，请到「设置 · 关于」重启引擎。");
+    }
+
+    private void StopProcess()
+    {
+        var proc = _process;
+        _process = null;
+        _stdin = null;
+
+        if (proc is not null)
+        {
+            try { proc.StandardInput.Close(); } catch { /* ignore */ }
+            try
+            {
+                if (!proc.WaitForExit(1500))
+                    proc.Kill(entireProcessTree: true);
+            }
+            catch { /* ignore */ }
+            try { proc.Dispose(); } catch { /* ignore */ }
+        }
+
+        FailPending("密码引擎已停止。");
     }
 
     public void Dispose()
     {
-        // 关闭 stdin 让引擎读到 EOF 自行退出；再兜底 Kill，确保不留孤儿进程
-        try { _stdin?.Close(); } catch { /* ignore */ }
-
-        try
-        {
-            if (_process is { HasExited: false })
-            {
-                if (!_process.WaitForExit(1500))
-                    _process.Kill(entireProcessTree: true);
-            }
-        }
-        catch { /* ignore */ }
-
-        _process?.Dispose();
-        _process = null;
-        _stdin = null;
-
-        foreach (var tcs in _pending.Values)
-            tcs.TrySetCanceled();
-        _pending.Clear();
+        _disposed = true;
+        StopProcess();
     }
+}
+
+/// <summary>引擎调用日志条目。</summary>
+public sealed class EngineCallLog
+{
+    public DateTime Time { get; init; }
+    public string Method { get; init; } = "";
+    public long ElapsedMs { get; init; }
+    public bool Success { get; init; }
+    public string Error { get; init; } = "";
+
+    public string Summary => $"{Time:HH:mm:ss}   {Method}   {ElapsedMs} ms   {(Success ? "成功" : "失败")}";
+
+    public override string ToString() => Summary;
 }
 
 public sealed class EngineException : Exception

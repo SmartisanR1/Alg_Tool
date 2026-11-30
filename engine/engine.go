@@ -8,6 +8,8 @@ package engine
 
 import (
 	"os"
+	"reflect"
+	"runtime"
 
 	"cryptokit/crypto/asymmetric"
 	"cryptokit/crypto/finance"
@@ -27,6 +29,26 @@ type Engine struct{}
 // NewEngine 返回一个空引擎（无状态，所有方法均为纯函数）。
 func NewEngine() *Engine {
 	return &Engine{}
+}
+
+// VersionInfo 描述引擎构建信息，供设置/关于页展示。
+type VersionInfo struct {
+	Version string `json:"version"`
+	Go      string `json:"go"`
+	OS      string `json:"os"`
+	Arch    string `json:"arch"`
+	Methods int    `json:"methods"`
+}
+
+// Version 返回引擎版本与可调用方法数量。
+func (e *Engine) Version() VersionInfo {
+	return VersionInfo{
+		Version: "1.0.0",
+		Go:      runtime.Version(),
+		OS:      runtime.GOOS,
+		Arch:    runtime.GOARCH,
+		Methods: reflect.TypeOf(e).NumMethod(),
+	}
 }
 
 // ============================================================
@@ -341,6 +363,18 @@ func (e *Engine) SM9GenerateMasterKey() gm.SM9MasterKeyResult {
 	return gm.SM9GenerateMasterKey()
 }
 
+func (e *Engine) SM9GenerateSignKey(masterPriv string, uid string) gm.SM9KeyResult {
+	return gm.SM9GenerateSignKey(masterPriv, uid)
+}
+
+func (e *Engine) SM9WrapKey(req gm.SM9WrapRequest) gm.SM9WrapResult {
+	return gm.SM9WrapKey(req)
+}
+
+func (e *Engine) SM9UnwrapKey(req gm.SM9UnwrapRequest) symmetric.CryptoResult {
+	return gm.SM9UnwrapKey(req)
+}
+
 func (e *Engine) SM9Sign(req gm.SM9SignRequest) symmetric.CryptoResult {
 	return gm.SM9Sign(req)
 }
@@ -552,6 +586,11 @@ func (e *Engine) BigIntOperation(req utils.BigIntRequest) utils.ToolResult {
 
 func (e *Engine) GenerateCSR(req utils.CSRRequest) utils.ToolResult {
 	return utils.GenerateCSR(req)
+}
+
+// GenerateCSRWithKey 生成 CSR 并同时返回私钥/公钥，供界面完成闭环。
+func (e *Engine) GenerateCSRWithKey(req utils.CSRRequest) utils.CSRResult {
+	return utils.GenerateCSRWithKey(req)
 }
 
 func (e *Engine) GenerateCertificate(req utils.CertGenRequest) utils.ToolResult {

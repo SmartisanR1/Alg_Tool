@@ -33,3 +33,7 @@ winui3/CryptoKit/obj/
 
 # AI 协作过程文档（superpowers 计划/规格），不入库
 /docs/superpowers/
+
+# 本地工作记录与实施计划（过程文档，不入库）
+.workbuddy/
+winui3/PLAN.md

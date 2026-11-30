@@ -2,22 +2,29 @@ using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Input;
+using CryptoKit.Catalog;
+using CryptoKit.Controls;
 using CryptoKit.Pages;
 using CryptoKit.Services;
 using Windows.Graphics;
+using Windows.System;
 
 namespace CryptoKit;
 
 /// <summary>
-/// 主窗口：WinUI3 原生 Mica 后层 + 延伸标题栏 + NavigationView 导航。
+/// 主窗口：WinUI3 原生 Mica 后层 + 延伸标题栏 + 分组 NavigationView。
+///
+/// 导航项由 ToolCatalog.Groups 生成；页面按 Tag 缓存，切页不丢输入与结果。
 /// 关闭时保存设置并释放引擎进程，不残留任何临时文件。
 /// </summary>
 public sealed partial class MainWindow : Window
 {
     private readonly EngineClient _engine;
     private readonly AppSettings _settings;
+    private readonly Dictionary<string, object> _pages = new();
     private ElementTheme _theme;
+    private bool _navigating;
 
     public MainWindow(EngineClient engine, AppSettings settings)
     {
@@ -54,6 +61,10 @@ public sealed partial class MainWindow : Window
         }
         catch { /* 忽略：退回系统默认标题栏 */ }
 
+        // 最小尺寸：保证两栏工具视图在 1280×720 / 150% DPI 下不被挤压。
+        try { AppWindow.MinSize = new SizeInt32(1080, 640); }
+        catch { /* 忽略：平台不支持时保持默认 */ }
+
         // 恢复窗口：上次最大化则继续最大化（首次启动默认最大化，铺满屏幕）；
         // 否则恢复保存的尺寸，并钳制在当前显示器工作区内（分辨率变小/设置残留不导致窗口开不全）
         if (_settings.IsMaximized)
@@ -67,8 +78,8 @@ public sealed partial class MainWindow : Window
             try
             {
                 var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
-                w = Math.Min(w, work.Width);
-                h = Math.Min(h, work.Height);
+                w = Math.Min(Math.Max(w, 1080), work.Width);
+                h = Math.Min(Math.Max(h, 640), work.Height);
             }
             catch { /* 忽略：钳制失败则按原尺寸 */ }
             if (w > 0 && h > 0)
@@ -76,44 +87,192 @@ public sealed partial class MainWindow : Window
         }
 
         Closed += OnClosed;
+        _engine.Crashed += OnEngineCrashed;
 
-        // 默认选中「首页」
-        NavView.SelectedItem = NavView.MenuItems[0];
+        _navigating = true;
+        try { BuildNavigation(); }
+        finally { _navigating = false; }
+
+        WireSearch();
+        WireShortcuts();
+
+        // 默认选中「工作台」
         Navigate("home");
     }
 
+    // ── 导航 ──────────────────────────────────────────────────────────
+
+    private void BuildNavigation()
+    {
+        NavView.MenuItems.Clear();
+        NavView.FooterMenuItems.Clear();
+
+        NavView.MenuItems.Add(NavItem("工作台", "home", "\uE80F"));
+        foreach (var group in ToolCatalog.Groups)
+            NavView.MenuItems.Add(NavItem(group.Title, group.Tag, group.Glyph));
+
+        NavView.FooterMenuItems.Add(NavItem("设置 · 关于", "settings", "\uE713"));
+    }
+
+    private static NavigationViewItem NavItem(string content, string tag, string glyph)
+        => new()
+        {
+            Content = content,
+            Tag = tag,
+            Icon = new FontIcon { Glyph = glyph, FontFamily = Ui.IconFont },
+        };
+
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        if (_navigating) return;
         if (args.SelectedItem is NavigationViewItem { Tag: string tag })
             Navigate(tag);
     }
 
     private void Navigate(string tag)
     {
-        ContentFrame.Content = tag switch
+        // 工作台没有输入状态，每次重建以刷新「最近使用」；算法页全部缓存。
+        if (tag == "home")
         {
-            "home" => new HomePage(Navigate),
-            "hash" => new HashPage(_engine),
-            "keys" => new KeyGeneratorPage(_engine),
-            "symmetric" => new SymmetricPage(_engine),
-            "asymmetric" => new AsymmetricPage(_engine),
-            "pqc" => new PQCPage(_engine),
-            "packet" => new PacketPage(_engine),
-            "tools" => new ConverterPage(_engine),
-            _ => new PlaceholderPage(TitleFor(tag)),
-        };
+            _pages.Remove(tag);
+            ContentFrame.Content = CreatePage(tag);
+            SyncNavSelection(tag);
+            return;
+        }
+
+        if (!_pages.TryGetValue(tag, out var page))
+        {
+            page = CreatePage(tag);
+            _pages[tag] = page;
+        }
+
+        ContentFrame.Content = page;
+        SyncNavSelection(tag);
     }
+
+    private object CreatePage(string tag) => tag switch
+    {
+        "home" => new WorkbenchPage(_engine, _settings, Navigate, spec => OpenTool(spec)),
+        "settings" => new SettingsPage(_engine, _settings, CycleTheme),
+        _ when ToolCatalog.Groups.Any(g => g.Tag == tag)
+            => new ToolGroupPage(ToolCatalog.Group(tag), _engine, SendTo),
+        _ => new PlaceholderPage(TitleFor(tag)),
+    };
 
     private static string TitleFor(string tag) => tag switch
     {
-        "packet" => "报文 · 协议联调",
-        "symmetric" => "对称算法",
-        "asymmetric" => "公钥算法 / 国密",
-        "pqc" => "后量子",
+        "settings" => "设置 · 关于",
         _ => tag,
     };
 
-    private void OnThemeClick(object sender, RoutedEventArgs e)
+    private void SyncNavSelection(string tag)
+    {
+        _navigating = true;
+        try
+        {
+            foreach (var item in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
+            {
+                if ((item.Tag as string) == tag)
+                {
+                    NavView.SelectedItem = item;
+                    return;
+                }
+            }
+        }
+        finally { _navigating = false; }
+    }
+
+    /// <summary>全局搜索跳转：先切到目标分组，再选中具体工具。</summary>
+    private void SendTo(ToolSpec target, string payload) => OpenTool(target, payload);
+
+    private void OpenTool(ToolSpec spec, string? payload = null)
+    {
+        Navigate(spec.Group);
+        if (ContentFrame.Content is ToolGroupPage group)
+            group.SelectTool(spec, payload);
+        ToolSearch.Text = "";
+
+        // 只记录方法名，用于工作台「最近使用」；不保存任何输入或密钥。
+        _settings.RecentTools.RemoveAll(m => m.Equals(spec.Method, StringComparison.OrdinalIgnoreCase));
+        _settings.RecentTools.Insert(0, spec.Method);
+        if (_settings.RecentTools.Count > 8)
+            _settings.RecentTools.RemoveRange(8, _settings.RecentTools.Count - 8);
+        _settings.Save();
+    }
+
+    // ── 全局搜索与快捷键 ─────────────────────────────────────────────
+
+    private void WireSearch()
+    {
+        ToolSearch.QueryTextChanged += OnSearchTextChanged;
+        ToolSearch.SuggestionChosen += OnSuggestionChosen;
+        ToolSearch.QuerySubmitted += OnQuerySubmitted;
+    }
+
+    private static void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxQueryTextChangedEventArgs args)
+    {
+        var query = args.QueryText.Trim();
+        if (query.Length == 0)
+        {
+            sender.ItemsSource = null;
+            return;
+        }
+
+        sender.ItemsSource = ToolCatalog.All
+            .Where(t => t.SearchText.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Take(30)
+            .ToArray();
+    }
+
+    private void OnSuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (args.SelectedItem is ToolSpec spec)
+            OpenTool(spec);
+    }
+
+    private void OnQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        var spec = args.ChosenSuggestion as ToolSpec;
+        if (spec is null && sender.ItemsSource is IEnumerable<ToolSpec> candidates)
+            spec = candidates.FirstOrDefault();
+        if (spec is not null)
+            OpenTool(spec);
+    }
+
+    private void WireShortcuts()
+    {
+        if (Content is not FrameworkElement root) return;
+
+        var search = new KeyboardAccelerator
+        {
+            Key = VirtualKey.K,
+            Modifiers = VirtualKeyModifiers.Control,
+        };
+        search.Invoked += (_, e) =>
+        {
+            e.Handled = true;
+            ToolSearch.Focus(FocusState.Programmatic);
+        };
+        root.KeyboardAccelerators.Add(search);
+
+        var copy = new KeyboardAccelerator
+        {
+            Key = VirtualKey.C,
+            Modifiers = VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift,
+        };
+        copy.Invoked += (_, e) =>
+        {
+            e.Handled = true;
+            (ContentFrame.Content as ToolGroupPage)?.CurrentView?.CopyLastResult();
+        };
+        root.KeyboardAccelerators.Add(copy);
+    }
+
+    // ── 主题 / 引擎事件 ──────────────────────────────────────────────
+
+    private void OnThemeClick(object sender, RoutedEventArgs e) => CycleTheme();
+
+    private void CycleTheme()
     {
         _theme = ThemeService.Cycle(_theme);
         _settings.Theme = _theme;
@@ -133,6 +292,23 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(ThemeButton, label);
     }
 
+    private async void OnEngineCrashed(object? sender, string message)
+    {
+        if (Content is not FrameworkElement root) return;
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                XamlRoot = root.XamlRoot,
+                Title = "密码引擎已退出",
+                Content = message + "\n\n可到「设置 · 关于」重启引擎后继续计算。",
+                CloseButtonText = "知道了",
+            };
+            await dialog.ShowAsync();
+        }
+        catch { /* 已有对话框/窗口关闭时忽略 */ }
+    }
+
     private void OnClosed(object sender, WindowEventArgs args)
     {
         // 记录窗口几何供下次恢复（失败不影响退出）。
@@ -150,6 +326,8 @@ public sealed partial class MainWindow : Window
             _settings.Save();
         }
         catch { /* 忽略 */ }
+
+        _engine.Crashed -= OnEngineCrashed;
 
         // 释放引擎子进程：关闭 stdin 让引擎 EOF 退出并兜底 Kill，杜绝孤儿进程
         _engine.Dispose();

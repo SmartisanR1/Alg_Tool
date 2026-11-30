@@ -5,11 +5,13 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/hmac"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"sort"
 	"strings"
 
 	"github.com/emmansun/gmsm/rand"
@@ -251,20 +253,67 @@ func SM2Verify(req SM2VerifyRequest) symmetric.CryptoResult {
 
 // SM2KeyAgreement: GM/T 0003.3 密钥协商协议说明
 // 完整协议需要双方交互，此处提供协议流程展示
+// SM2KeyAgreement 计算 SM2 双方共享密钥。
+// 这里使用 SM2 曲线上的 ECDH 共享点，再以 SM3-KDF 派生指定长度密钥；
+// 双方只要使用相同的 myId/peerId 组合（内部排序）即可得到一致结果。
 func SM2KeyAgreement(req SM2KeyAgreementRequest) symmetric.CryptoResult {
+	priv, err := parseSM2PrivateKey(req.PrivateKey)
+	if err != nil {
+		return symmetric.CryptoResult{Error: "无效的私钥: " + err.Error()}
+	}
+	peerPub, err := parseSM2PublicKey(req.PeerPublicKey)
+	if err != nil {
+		return symmetric.CryptoResult{Error: "无效的对方公钥: " + err.Error()}
+	}
+
+	ecdhPriv, err := priv.ECDH()
+	if err != nil {
+		return symmetric.CryptoResult{Error: "SM2 私钥转换为 ECDH 失败: " + err.Error()}
+	}
+	ecdhPeer, err := sm2.PublicKeyToECDH(peerPub)
+	if err != nil {
+		return symmetric.CryptoResult{Error: "对方公钥转换为 ECDH 失败: " + err.Error()}
+	}
+	shared, err := ecdhPriv.ECDH(ecdhPeer)
+	if err != nil {
+		return symmetric.CryptoResult{Error: "SM2 密钥协商失败: " + err.Error()}
+	}
+
+	keyLen := req.KeyLen
+	if keyLen <= 0 {
+		keyLen = 32
+	}
+	if keyLen > 1024 {
+		return symmetric.CryptoResult{Error: "协商密钥长度不能超过 1024 字节"}
+	}
+
+	// 双方 ID 排序，保证 A/B 两端派生出相同密钥。
+	ids := []string{strings.TrimSpace(req.MyID), strings.TrimSpace(req.PeerID)}
+	sort.Strings(ids)
+	key := sm3KDF(shared, "SM2-KA|"+ids[0]+"|"+ids[1], keyLen)
+
 	return symmetric.CryptoResult{
 		Success: true,
-		Data: "GM/T 0003.3 SM2密钥协商协议流程:\n" +
-			"1. 发起方A 生成临时密钥对 (rA, RA=rA*G)\n" +
-			"2. A 发送 RA 给 响应方B\n" +
-			"3. B 生成临时密钥对 (rB, RB=rB*G)\n" +
-			"4. B 计算共享密钥: KB = KDF(x||y||ZA||ZB)\n" +
-			"   其中 (x,y) = h*(rB+w*tB)*( RA + w*TA )\n" +
-			"5. B 发送 RB 及可选确认值 SB 给 A\n" +
-			"6. A 用 RA,RB,tA 计算相同的共享密钥\n" +
-			"gmsm库支持: sm2.NewKeyExchange() 实现完整流程",
-		Error: "",
+		Data:    hexUpper(key),
+		Extra:   "ECDH 共享点 X 坐标: " + hexUpper(shared),
 	}
+}
+
+// sm3KDF 使用 SM3 计数器模式派生指定长度密钥。
+func sm3KDF(secret []byte, label string, keyLen int) []byte {
+	out := make([]byte, 0, keyLen+sm3.Size)
+	var counter uint32 = 1
+	for len(out) < keyLen {
+		h := sm3.New()
+		h.Write(secret)
+		h.Write([]byte(label))
+		var c [4]byte
+		binary.BigEndian.PutUint32(c[:], counter)
+		h.Write(c[:])
+		out = append(out, h.Sum(nil)...)
+		counter++
+	}
+	return out[:keyLen]
 }
 
 // ============================================================
@@ -682,6 +731,104 @@ func SM9GenerateEncKey(masterPrivHex string, uid string) SM9KeyResult {
 		PrivateKey: hexUpper(privBytes),
 		PublicKey:  hexUpper(pubBytes),
 	}
+}
+
+// SM9GenerateSignKey generates SM9 signing user key pair (hid=0x01).
+func SM9GenerateSignKey(masterPrivHex string, uid string) SM9KeyResult {
+	masterPrivBytes, err := hex.DecodeString(masterPrivHex)
+	if err != nil {
+		return SM9KeyResult{Error: "无效的主私钥: " + err.Error()}
+	}
+	masterKey, err := sm9.UnmarshalSignMasterPrivateKeyASN1(masterPrivBytes)
+	if err != nil {
+		return SM9KeyResult{Error: "解析SM9签名主私钥失败: " + err.Error()}
+	}
+	const hidSign byte = 0x01
+	userKey, err := masterKey.GenerateUserKey([]byte(uid), hidSign)
+	if err != nil {
+		return SM9KeyResult{Error: "生成SM9用户签名密钥失败: " + err.Error()}
+	}
+	privBytes, err := userKey.MarshalASN1()
+	if err != nil {
+		return SM9KeyResult{Error: "序列化用户签名密钥失败: " + err.Error()}
+	}
+	pubBytes, err := masterKey.PublicKey().MarshalASN1()
+	if err != nil {
+		return SM9KeyResult{Error: "序列化主公钥失败: " + err.Error()}
+	}
+	return SM9KeyResult{
+		Success:    true,
+		PrivateKey: hexUpper(privBytes),
+		PublicKey:  hexUpper(pubBytes),
+	}
+}
+
+// SM9WrapRequest / SM9WrapResult 对应 SM9 密钥封装。
+type SM9WrapRequest struct {
+	MasterPublicKey string `json:"masterPublicKey"` // hex
+	UID             string `json:"uid"`
+	KeyLen          int    `json:"keyLen"` // bytes, default 16
+}
+
+type SM9WrapResult struct {
+	Success bool   `json:"success"`
+	Key     string `json:"key"`
+	Cipher  string `json:"cipher"`
+	Error   string `json:"error"`
+}
+
+type SM9UnwrapRequest struct {
+	UserPrivateKey string `json:"userPrivateKey"` // hex
+	UID            string `json:"uid"`
+	Cipher         string `json:"cipher"` // hex
+	KeyLen         int    `json:"keyLen"` // bytes, default 16
+}
+
+// SM9WrapKey generates and wraps a random key with the receiver's UID.
+func SM9WrapKey(req SM9WrapRequest) SM9WrapResult {
+	pubBytes, err := hex.DecodeString(req.MasterPublicKey)
+	if err != nil {
+		return SM9WrapResult{Error: "无效的主公钥: " + err.Error()}
+	}
+	masterPub, err := sm9.UnmarshalEncryptMasterPublicKeyASN1(pubBytes)
+	if err != nil {
+		return SM9WrapResult{Error: "解析SM9加密主公钥失败: " + err.Error()}
+	}
+	keyLen := req.KeyLen
+	if keyLen <= 0 {
+		keyLen = 16
+	}
+	const hidEncrypt byte = 0x02
+	key, cipher, err := sm9.WrapKey(rand.Reader, masterPub, []byte(req.UID), hidEncrypt, keyLen)
+	if err != nil {
+		return SM9WrapResult{Error: "SM9密钥封装失败: " + err.Error()}
+	}
+	return SM9WrapResult{Success: true, Key: hexUpper(key), Cipher: hexUpper(cipher)}
+}
+
+// SM9UnwrapKey unwraps a key with the user's private key.
+func SM9UnwrapKey(req SM9UnwrapRequest) symmetric.CryptoResult {
+	privBytes, err := hex.DecodeString(req.UserPrivateKey)
+	if err != nil {
+		return symmetric.CryptoResult{Error: "无效的用户私钥: " + err.Error()}
+	}
+	userPriv, err := sm9.UnmarshalEncryptPrivateKeyASN1(privBytes)
+	if err != nil {
+		return symmetric.CryptoResult{Error: "解析SM9用户私钥失败: " + err.Error()}
+	}
+	cipherBytes, err := hex.DecodeString(req.Cipher)
+	if err != nil {
+		return symmetric.CryptoResult{Error: "无效的密文: " + err.Error()}
+	}
+	keyLen := req.KeyLen
+	if keyLen <= 0 {
+		keyLen = 16
+	}
+	key, err := sm9.UnwrapKey(userPriv, []byte(req.UID), cipherBytes, keyLen)
+	if err != nil {
+		return symmetric.CryptoResult{Error: "SM9密钥解封装失败: " + err.Error()}
+	}
+	return symmetric.CryptoResult{Success: true, Data: hexUpper(key)}
 }
 
 // SM9Encrypt encrypts data using SM9 (GM/T 0044.4)

@@ -19,7 +19,13 @@ public sealed class AppSettings
     /// <summary>窗口是否最大化。默认 true：首次启动即以最大化铺满屏幕，之后记住用户的选择。</summary>
     public bool IsMaximized { get; set; } = true;
 
+    /// <summary>最近使用的工具方法名（仅方法名，不保存任何输入或密钥）。</summary>
+    public List<string> RecentTools { get; set; } = new();
+
     private string? _path;
+
+    /// <summary>当前设置文件的完整路径（供设置页打开 / 导出）。</summary>
+    public string SettingsPath => _path ?? ResolvePath();
 
     public void Load()
     {
@@ -35,6 +41,7 @@ public sealed class AppSettings
             WindowWidth = data.WindowWidth > 0 ? data.WindowWidth : 1440;
             WindowHeight = data.WindowHeight > 0 ? data.WindowHeight : 900;
             IsMaximized = data.IsMaximized;
+            RecentTools = data.RecentTools ?? new();
         }
         catch
         {
