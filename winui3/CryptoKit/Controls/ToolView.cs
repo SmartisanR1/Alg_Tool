@@ -62,9 +62,15 @@ public sealed class ToolView : Grid
         Grid.SetColumn(formScroll, 0);
         Children.Add(formScroll);
 
-        var right = new StackPanel { Spacing = 10 };
+        var right = new Grid { RowSpacing = 10 };
+        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         right.Children.Add(_status);
-        right.Children.Add(BuildResultCard());
+
+        var resultCard = BuildResultCard();
+        Grid.SetRow(resultCard, 1);
+        right.Children.Add(resultCard);
+
         var resultScroll = new ScrollViewer
         {
             Content = right,
@@ -117,17 +123,65 @@ public sealed class ToolView : Grid
         }
         else
         {
-            foreach (var fieldSpec in _spec.Fields)
-            {
-                var field = new FormField(fieldSpec);
-                _fields.Add(field);
-                form.Children.Add(field.Build());
-            }
+            form.Children.Add(BuildFieldsGrid());
         }
 
         var clear = Ui.Button("清空", (_, __) => Reset());
         form.Children.Add(Ui.ButtonRow(_runButton, clear, _progress));
         return Ui.Card(form);
+    }
+
+    /// <summary>
+    /// 参数横向网格：下拉/数字/开关等短控件一行放 2-3 个，
+    /// Hex/多行/文件等长控件独占整行。避免长表单竖排占满屏幕。
+    /// </summary>
+    private FrameworkElement BuildFieldsGrid()
+    {
+        var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var pending = new List<(FrameworkElement View, bool Wide)>();
+        foreach (var fieldSpec in _spec.Fields)
+        {
+            var field = new FormField(fieldSpec);
+            _fields.Add(field);
+            var wide = fieldSpec.Kind is FieldKind.Hex or FieldKind.Multiline
+                or FieldKind.File or FieldKind.SaveFile or FieldKind.StringList;
+            pending.Add((field.Build(), wide));
+        }
+
+        var row = 0;
+        var col = 0;
+        foreach (var (view, wide) in pending)
+        {
+            if (wide && col > 0)
+            {
+                // 结束当前短字段行，长字段另起一行独占
+                col = 0;
+                row++;
+            }
+
+            while (grid.RowDefinitions.Count <= row)
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            Grid.SetRow(view, row);
+            if (wide)
+            {
+                Grid.SetColumnSpan(view, 2);
+                col = 0;
+                row++;
+            }
+            else
+            {
+                Grid.SetColumn(view, col);
+                col++;
+                if (col >= 2) { col = 0; row++; }
+            }
+            grid.Children.Add(view);
+        }
+
+        return grid;
     }
 
     private FrameworkElement BuildResultCard()
