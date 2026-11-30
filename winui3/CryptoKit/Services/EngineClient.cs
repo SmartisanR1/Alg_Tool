@@ -94,21 +94,28 @@ public sealed class EngineClient : IDisposable
     /// </summary>
     private static string ResolveEnginePath()
     {
-        var candidates = new[]
+        var bases = new[]
         {
             AppContext.BaseDirectory,
             Path.GetDirectoryName(Environment.ProcessPath) ?? string.Empty,
             Environment.CurrentDirectory,
         };
 
-        foreach (var dir in candidates)
+        // 兼容两种布局：新版把引擎放在 engine/ 子目录，旧版与主程序同目录。
+        foreach (var dir in bases)
         {
             if (string.IsNullOrEmpty(dir)) continue;
-            var exe = Path.Combine(dir, EngineExe);
-            if (File.Exists(exe)) return exe;
+            foreach (var exe in new[]
+                     {
+                         Path.Combine(dir, "engine", EngineExe),
+                         Path.Combine(dir, EngineExe),
+                     })
+            {
+                if (File.Exists(exe)) return exe;
+            }
         }
 
-        return Path.Combine(AppContext.BaseDirectory, EngineExe);
+        return Path.Combine(AppContext.BaseDirectory, "engine", EngineExe);
     }
 
     /// <summary>调用引擎方法，返回 result 的原始 JSON 元素（默认 60 秒超时）。</summary>

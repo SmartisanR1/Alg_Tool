@@ -71,7 +71,9 @@ jobs:
           CGO_ENABLED: '0'
           GOOS: windows
           GOARCH: amd64
-        run: go build -trimpath -ldflags "-s -w" -o publish/CryptoKitEngine.exe ./cmd/engine
+        run: |
+          mkdir -p publish/engine
+          go build -trimpath -ldflags "-s -w" -o publish/engine/CryptoKitEngine.exe ./cmd/engine
 
       # 冒烟测试：真实启动 CryptoKit.exe，验证标题为「CryptoKit」的主窗口确实出现后才允许
       # 打标签发布。用主窗口标题区分真实窗口与「启动失败」错误对话框（错误框也有窗口句柄，
@@ -123,6 +125,7 @@ jobs:
           }
           if (-not $engine) {
             $diag = @()
+            $diag += "engine/ 引擎文件存在: $(Test-Path (Join-Path $dir 'engine\CryptoKitEngine.exe'))"
             $diag += "同目录引擎文件存在: $(Test-Path (Join-Path $dir 'CryptoKitEngine.exe'))"
             if (Test-Path $log) { $diag += "startup-error.log:`n$(Get-Content $log -Raw)" }
             $diag += "当前 CryptoKit 进程: $((Get-Process | Where-Object { $_.ProcessName -like 'CryptoKit*' } | ForEach-Object { "$($_.ProcessName):$($_.Id)" }) -join ', ')"
@@ -138,9 +141,29 @@ jobs:
           if (Test-Path $log) { throw "出现主窗口但存在 startup-error.log：`n$(Get-Content $log -Raw -ErrorAction SilentlyContinue)" }
           Write-Host "已清理测试进程。"
 
+      # 发布包结构：README.txt + CryptoKit/（主程序、运行时、engine/、语言资源）。
+      # 运行时 DLL 必须与 exe 同目录，所以只在外层加一个文件夹，避免用户面对一地文件。
       - name: 打包 zip
         shell: pwsh
-        run: Compress-Archive -Path "publish\*" -DestinationPath "CryptoKit-v1.0.0-win-x64.zip" -CompressionLevel Optimal
+        run: |
+          if (Test-Path bundle) { Remove-Item -Recurse -Force bundle }
+          New-Item -ItemType Directory -Force -Path "bundle\CryptoKit" | Out-Null
+          Copy-Item -Path "publish\*" -Destination "bundle\CryptoKit" -Recurse -Force
+          @"
+          CryptoKit 便携版
+          ========================================
+          解压后进入 CryptoKit\ 目录，双击 CryptoKit.exe 即可运行。
+
+          CryptoKit.exe            主程序
+          engine\                  本地密码引擎（自动拉起/退出）
+          *.dll / *.pri            .NET 与 Windows App SDK 运行时，必需，勿删
+          en-US\ / zh-Hans\        中英文资源
+
+          所有计算在本地完成；设置保存在同目录 settings.json。
+          运行时 DLL 必须与 CryptoKit.exe 同目录，不能单独移走。
+          "@ | Set-Content -Path "bundle\使用说明.txt" -Encoding utf8
+          Copy-Item -Path "bundle\使用说明.txt" -Destination "bundle\CryptoKit\README.txt" -Force
+          Compress-Archive -Path "bundle\*" -DestinationPath "CryptoKit-v1.0.0-win-x64.zip" -CompressionLevel Optimal
 
       # 把 v1.0.0 标签移动到当前提交（--force 幂等覆盖旧标签）。
       # 注意：用 GITHUB_TOKEN 移动的标签不会再次触发本工作流，不会死循环。

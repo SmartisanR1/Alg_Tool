@@ -42,24 +42,35 @@ Get-ChildItem -Path $out -Directory | Where-Object {
     $_.Name -match '^[a-z]{2}(-[A-Za-z]+)?$' -and $_.Name -notin @('en', 'en-US', 'zh-Hans', 'zh-CN')
 } | Remove-Item -Recurse -Force
 
-# 2. 编译 Go 密码引擎（纯静态，无 cgo，无运行时依赖）
+# 2. 编译 Go 密码引擎（纯静态，无 cgo，无运行时依赖），放到独立 engine/ 子目录
 Write-Host "==> 编译 Go 密码引擎 ($Runtime) ..."
+$engineDir = Join-Path $out "engine"
+New-Item -ItemType Directory -Force -Path $engineDir | Out-Null
 $env:CGO_ENABLED = "0"
 $env:GOOS = "windows"
 $env:GOARCH = if ($Runtime -like "*arm64*") { "arm64" } elseif ($Runtime -like "*x86*") { "386" } else { "amd64" }
 Push-Location $root
-& go build -trimpath -ldflags "-s -w" -o (Join-Path $out "CryptoKitEngine.exe") ./cmd/engine
+& go build -trimpath -ldflags "-s -w" -o (Join-Path $engineDir "CryptoKitEngine.exe") ./cmd/engine
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "go build 失败" }
 Pop-Location
 
 @"
-CryptoKit 便携版
+CryptoKit 便携版 —— 文件说明
+========================================
 
-双击 CryptoKit.exe 即可使用，无需安装 .NET 或 Windows App SDK。
-CryptoKitEngine.exe 是本地密码计算组件，请与主程序放在同一目录。
-Windows App SDK 原生运行时 DLL 与 resources.pri 是主程序运行所需，
-请保持它们与主程序在同一目录，不要单独移动或删除。
+CryptoKit.exe            主程序，双击启动
+engine\                  本地密码引擎目录
+  CryptoKitEngine.exe    纯静态 Go 引擎，随主程序自动拉起/退出
+*.dll / *.pri            .NET 与 Windows App SDK 原生运行时（必需，勿删）
+en-US\ / zh-Hans\        中英文资源目录（其它语言已裁剪）
+
+注意：
+1. 运行时 DLL 必须与 CryptoKit.exe 保持在同一目录，这是 Windows App SDK
+   自包含部署的硬性要求，不能把它们移到子目录，否则程序无法启动。
+2. 请勿单独移动或删除上述文件；复制整个目录到任意位置即可使用。
+3. 程序不写临时文件；设置保存在同目录 settings.json（只读目录时回退到
+   %LOCALAPPDATA%\CryptoKit）。
 "@ | Set-Content -Path (Join-Path $out "README.txt") -Encoding utf8
 
 Write-Host "==> 完成！产物目录: $out"
-Write-Host "    目录仅含主程序、密码引擎和说明；复制整个目录后双击 CryptoKit.exe 即可运行。"
+Write-Host "    复制整个目录后双击 CryptoKit.exe 即可运行；文件用途见 README.txt。"
