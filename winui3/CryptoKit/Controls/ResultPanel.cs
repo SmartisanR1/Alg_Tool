@@ -205,16 +205,29 @@ public sealed class ResultPanel : StackPanel
         head.Children.Add(copy);
         box.Children.Add(head);
 
-        var preview = value.Length > 2000
-            ? value[..4000] + "\n…（已截断，完整内容请点「复制」）"
+        // 截断上限必须同时用于判断和切片，否则长度 2001~3999 会越界抛异常，
+        // 表现为「PQC 生成密钥直接失败」（密钥长度恰好落在这个区间）。
+        const int limit = 2000;
+        var preview = value.Length > limit
+            ? value[..limit] + $"\n…（已截断，完整内容请点「复制」，共 {value.Length} 字符）"
             : value;
 
-        var lines = Math.Min(10, Math.Max(1, preview.Count(c => c == '\n') + 1));
-        var text = Ui.Box(preview, multiline: true, rows: lines, mono: true);
-        text.IsReadOnly = true;
-        text.MinHeight = 34;
-        text.MaxHeight = 140;
-        box.Children.Add(text);
+        var lines = Math.Min(8, Math.Max(1, preview.Count(c => c == '\n') + 1));
+        var viewport = new ScrollViewer
+        {
+            Height = Math.Min(180, 34 + lines * 16),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new TextBlock
+            {
+                Text = preview,
+                FontFamily = Ui.Mono,
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            },
+        };
+        box.Children.Add(viewport);
 
         Children.Add(Ui.Subtle(box));
     }
