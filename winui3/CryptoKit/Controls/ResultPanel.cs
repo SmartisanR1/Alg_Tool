@@ -200,9 +200,19 @@ public sealed class ResultPanel : StackPanel
             Opacity = 0.7,
             VerticalAlignment = VerticalAlignment.Center,
         });
-        var copy = Ui.CopyButton(() => value);
-        Grid.SetColumn(copy, 1);
-        head.Children.Add(copy);
+        var headRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var bytes = System.Text.Encoding.UTF8.GetByteCount(value);
+        headRight.Children.Add(new TextBlock
+        {
+            Text = $"{bytes} B",
+            FontSize = 11,
+            FontFamily = Ui.Mono,
+            Opacity = 0.55,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        headRight.Children.Add(Ui.CopyButton(() => value));
+        Grid.SetColumn(headRight, 1);
+        head.Children.Add(headRight);
         box.Children.Add(head);
 
         // 截断上限必须同时用于判断和切片，否则长度 2001~3999 会越界抛异常，
@@ -215,7 +225,7 @@ public sealed class ResultPanel : StackPanel
         var lines = Math.Min(8, Math.Max(1, preview.Count(c => c == '\n') + 1));
         var viewport = new ScrollViewer
         {
-            Height = Math.Min(180, 34 + lines * 16),
+            Height = Math.Min(320, 48 + lines * 18),
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = new TextBlock

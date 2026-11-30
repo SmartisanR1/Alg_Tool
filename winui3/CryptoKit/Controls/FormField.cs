@@ -42,8 +42,47 @@ public sealed class FormField
         }
 
         var panel = Ui.Stack(6);
-        panel.Children.Add(new TextBlock { Text = Spec.Label, FontSize = 13, Opacity = 0.75 });
-        panel.Children.Add(CreateInput());
+
+        // 标签 + 实时字节数（借鉴 Cryptomanager 的输入长度提示）
+        var labelRow = new Grid { ColumnSpacing = 8 };
+        labelRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        labelRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        labelRow.Children.Add(new TextBlock
+        {
+            Text = Spec.Label,
+            FontSize = 13,
+            Opacity = 0.75,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        var lengthBadge = new TextBlock
+        {
+            Text = "",
+            FontSize = 11,
+            FontFamily = Ui.Mono,
+            Opacity = 0.55,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(lengthBadge, 1);
+        labelRow.Children.Add(lengthBadge);
+        panel.Children.Add(labelRow);
+
+        var input = CreateInput();
+        panel.Children.Add(input);
+
+        if (_text is not null)
+        {
+            void UpdateLength()
+            {
+                var raw = _text.Text ?? "";
+                var bytes = Spec.Kind == FieldKind.Hex && HexUtil.TryParse(raw, out var parsed)
+                    ? parsed.Length
+                    : System.Text.Encoding.UTF8.GetByteCount(raw);
+                lengthBadge.Text = bytes == 0 ? "" : $"{bytes} B";
+            }
+            _text.TextChanged += (_, __) => UpdateLength();
+            UpdateLength();
+        }
+
         if (!string.IsNullOrEmpty(Spec.Hint))
             panel.Children.Add(Ui.Hint(Spec.Hint));
         return _view = panel;

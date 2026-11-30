@@ -97,7 +97,7 @@ public sealed partial class MainWindow : Window
         WireShortcuts();
 
         // 无首页：默认打开报文收发（常用调试入口）
-        Navigate("packet");
+        Navigate("tool:SendPacket");
     }
 
     // ── 导航 ──────────────────────────────────────────────────────────
@@ -108,22 +108,28 @@ public sealed partial class MainWindow : Window
         NavView.FooterMenuItems.Clear();
 
         // 置顶常用入口：报文收发（启动默认打开）
-        NavView.MenuItems.Add(NavItem("报文收发", "packet", "\uE774"));
+        NavView.MenuItems.Add(NavItem("报文收发", "tool:SendPacket", "\uE774"));
         NavView.MenuItems.Add(new NavigationViewItemSeparator());
 
+        // 算法树：分组作为父节点，工具作为子节点，点击工具直接打开工作区
         foreach (var group in ToolCatalog.Groups)
-            NavView.MenuItems.Add(NavItem(group.Title, group.Tag, group.Glyph));
+        {
+            var parent = NavItem(group.Title, $"group:{group.Tag}", group.Glyph);
+            foreach (var tool in ToolCatalog.ByGroup(group.Tag))
+                parent.MenuItems.Add(NavItem(tool.Title, $"tool:{tool.Method}", ""));
+            NavView.MenuItems.Add(parent);
+        }
 
         NavView.FooterMenuItems.Add(NavItem("设置 · 关于", "settings", "\uE713"));
     }
 
     private static NavigationViewItem NavItem(string content, string tag, string glyph)
-        => new()
-        {
-            Content = content,
-            Tag = tag,
-            Icon = new FontIcon { Glyph = glyph, FontFamily = Ui.IconFont },
-        };
+    {
+        var item = new NavigationViewItem { Content = content, Tag = tag };
+        if (!string.IsNullOrEmpty(glyph))
+            item.Icon = new FontIcon { Glyph = glyph, FontFamily = Ui.IconFont };
+        return item;
+    }
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
@@ -134,6 +140,9 @@ public sealed partial class MainWindow : Window
 
     private void Navigate(string tag)
     {
+        // 分组节点本身不打开页面（它的子节点才是工具）
+        if (tag.StartsWith("group:", StringComparison.Ordinal)) return;
+
         if (!_pages.TryGetValue(tag, out var page))
         {
             page = CreatePage(tag);
@@ -141,38 +150,42 @@ public sealed partial class MainWindow : Window
         }
 
         ContentFrame.Content = page;
-
-        // 置顶「报文收发」：network 分组页创建后，直接选中 SendPacket 工具
-        if (tag == "packet" && page is ToolGroupPage groupPage)
-        {
-            var spec = ToolCatalog.Find("SendPacket");
-            if (spec is not null) groupPage.SelectTool(spec);
-        }
-
         SyncNavSelection(tag);
+        RememberTool(tag);
     }
 
     private object CreatePage(string tag) => tag switch
     {
         "settings" => new SettingsPage(_engine, _settings, CycleTheme),
-        "packet" => new ToolGroupPage(ToolCatalog.Group("network"), _engine, _settings, SendTo),
-        _ when ToolCatalog.Groups.Any(g => g.Tag == tag)
-            => new ToolGroupPage(ToolCatalog.Group(tag), _engine, _settings, SendTo),
+        _ when tag.StartsWith("tool:", StringComparison.Ordinal) && ToolCatalog.Find(tag[5..]) is { } spec
+            => new ToolWorkspacePage(spec, _engine, SendTo),
         _ => new PlaceholderPage(TitleFor(tag)),
     };
 
     private static string TitleFor(string tag) => tag switch
     {
         "settings" => "设置 · 关于",
+        _ when tag.StartsWith("tool:", StringComparison.Ordinal) => tag[5..],
         _ => tag,
     };
+
+    private void RememberTool(string tag)
+    {
+        if (!tag.StartsWith("tool:", StringComparison.Ordinal)) return;
+        var method = tag[5..];
+        _settings.RecentTools.RemoveAll(m => m.Equals(method, StringComparison.OrdinalIgnoreCase));
+        _settings.RecentTools.Insert(0, method);
+        if (_settings.RecentTools.Count > 8)
+            _settings.RecentTools.RemoveRange(8, _settings.RecentTools.Count - 8);
+        _settings.Save();
+    }
 
     private void SyncNavSelection(string tag)
     {
         _navigating = true;
         try
         {
-            foreach (var item in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
+            foreach (var item in AllNavItems())
             {
                 if ((item.Tag as string) == tag)
                 {
@@ -184,22 +197,25 @@ public sealed partial class MainWindow : Window
         finally { _navigating = false; }
     }
 
-    /// <summary>全局搜索跳转：先切到目标分组，再选中具体工具。</summary>
+    private IEnumerable<NavigationViewItem> AllNavItems()
+    {
+        foreach (var top in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
+        {
+            yield return top;
+            foreach (var child in top.MenuItems.OfType<NavigationViewItem>())
+                yield return child;
+        }
+    }
+
+    /// <summary>全局搜索 / 下一步跳转：直接打开工具工作区。</summary>
     private void SendTo(ToolSpec target, IReadOnlyDictionary<string, string> payload) => OpenTool(target, payload);
 
     private void OpenTool(ToolSpec spec, IReadOnlyDictionary<string, string>? payload = null)
     {
-        Navigate(spec.Group);
-        if (ContentFrame.Content is ToolGroupPage group)
-            group.SelectTool(spec, payload);
+        Navigate($"tool:{spec.Method}");
+        if (payload is not null && ContentFrame.Content is ToolWorkspacePage workspace)
+            workspace.ApplyResult(payload);
         ToolSearch.Text = "";
-
-        // 只记录方法名，用于工作台「最近使用」；不保存任何输入或密钥。
-        _settings.RecentTools.RemoveAll(m => m.Equals(spec.Method, StringComparison.OrdinalIgnoreCase));
-        _settings.RecentTools.Insert(0, spec.Method);
-        if (_settings.RecentTools.Count > 8)
-            _settings.RecentTools.RemoveRange(8, _settings.RecentTools.Count - 8);
-        _settings.Save();
     }
 
     // ── 全局搜索与快捷键 ─────────────────────────────────────────────
@@ -265,7 +281,7 @@ public sealed partial class MainWindow : Window
         copy.Invoked += (_, e) =>
         {
             e.Handled = true;
-            (ContentFrame.Content as ToolGroupPage)?.CurrentView?.CopyLastResult();
+            (ContentFrame.Content as ToolWorkspacePage)?.CopyLastResult();
         };
         root.KeyboardAccelerators.Add(copy);
     }

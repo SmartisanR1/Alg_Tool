@@ -12,7 +12,7 @@ namespace CryptoKit.Controls;
 /// 一个引擎方法的工具面板：左侧参数、右侧结果。
 /// 简单单步方法全部复用它；布局遵循「参数 → 执行 → 结果 → 下一步」的操作流。
 /// </summary>
-public sealed class ToolView : Grid
+public sealed class ToolView : StackPanel
 {
     private readonly ToolSpec _spec;
     private readonly EngineClient _engine;
@@ -36,9 +36,7 @@ public sealed class ToolView : Grid
         _engine = engine;
         _sendTo = sendTo;
 
-        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(400) });
-        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        ColumnSpacing = 12;
+        Spacing = 12;
 
         _runButton = Ui.Button("执行", OnRunClick, accent: true);
         AutomationProperties.SetName(_runButton, $"执行 {_spec.Title}");
@@ -53,32 +51,9 @@ public sealed class ToolView : Grid
         _status = new InfoBar { IsOpen = false, IsClosable = true, Severity = InfoBarSeverity.Informational };
         _results = new ResultPanel();
 
-        var formScroll = new ScrollViewer
-        {
-            Content = BuildFormCard(),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        };
-        Grid.SetColumn(formScroll, 0);
-        Children.Add(formScroll);
-
-        var right = new Grid { RowSpacing = 10 };
-        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        right.Children.Add(_status);
-
-        var resultCard = BuildResultCard();
-        Grid.SetRow(resultCard, 1);
-        right.Children.Add(resultCard);
-
-        var resultScroll = new ScrollViewer
-        {
-            Content = right,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        };
-        Grid.SetColumn(resultScroll, 1);
-        Children.Add(resultScroll);
+        Children.Add(BuildFormCard());
+        Children.Add(_status);
+        Children.Add(BuildResultCard());
 
         var accelerator = new KeyboardAccelerator
         {
@@ -341,7 +316,7 @@ public sealed class ToolView : Grid
         return new object?[] { request };
     }
 
-    /// <summary>由 ToolGroupPage 在跳转后把结果填入目标工具的合适字段。</summary>
+    /// <summary>由工作区在“下一步”跳转后把结果填入目标工具的合适字段。</summary>
     public void ApplyResult(IReadOnlyDictionary<string, string> fields)
     {
         foreach (var field in _fields)
