@@ -61,8 +61,9 @@ public sealed partial class MainWindow : Window
         }
         catch { /* 忽略：退回系统默认标题栏 */ }
 
-        // 最小尺寸：保证两栏工具视图在 1280×720 / 150% DPI 下不被挤压。
-        try { AppWindow.MinSize = new SizeInt32(1080, 640); }
+        // 最小尺寸：保证两栏工具视图在窄窗口 / 150% DPI 下不被挤压。
+        // 注意：AppWindow 没有 MinSize，WinUI3 用 Window.MinWidth/MinHeight（DIP）。
+        try { MinWidth = 1080; MinHeight = 640; }
         catch { /* 忽略：平台不支持时保持默认 */ }
 
         // 恢复窗口：上次最大化则继续最大化（首次启动默认最大化，铺满屏幕）；
@@ -204,14 +205,14 @@ public sealed partial class MainWindow : Window
 
     private void WireSearch()
     {
-        ToolSearch.QueryTextChanged += OnSearchTextChanged;
+        ToolSearch.TextChanged += OnSearchTextChanged;
         ToolSearch.SuggestionChosen += OnSuggestionChosen;
         ToolSearch.QuerySubmitted += OnQuerySubmitted;
     }
 
-    private static void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxQueryTextChangedEventArgs args)
+    private static void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        var query = args.QueryText.Trim();
+        var query = sender.Text.Trim();
         if (query.Length == 0)
         {
             sender.ItemsSource = null;
