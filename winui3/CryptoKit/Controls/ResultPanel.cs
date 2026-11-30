@@ -222,7 +222,7 @@ public sealed class ResultPanel : StackPanel
             {
                 Text = preview,
                 FontFamily = Ui.Mono,
-                FontSize = 11,
+                FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
             },

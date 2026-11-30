@@ -14,7 +14,7 @@ public sealed class ToolGroupPage : Page
 {
     private readonly GroupSpec _group;
     private readonly EngineClient _engine;
-    private readonly Action<ToolSpec, string>? _sendTo;
+    private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
     private readonly List<ToolSpec> _tools;
 
     private readonly ListBox _list = new();
@@ -29,7 +29,7 @@ public sealed class ToolGroupPage : Page
     public ToolView? CurrentView
         => _current is not null && _views.TryGetValue(_current.Method, out var view) ? view : null;
 
-    public ToolGroupPage(GroupSpec group, EngineClient engine, Action<ToolSpec, string>? sendTo = null)
+    public ToolGroupPage(GroupSpec group, EngineClient engine, Action<ToolSpec, IReadOnlyDictionary<string, string>>? sendTo = null)
     {
         _group = group;
         _engine = engine;
@@ -167,7 +167,7 @@ public sealed class ToolGroupPage : Page
     }
 
     /// <summary>供全局搜索 / 发送到直接跳转到某个工具，并可预填首个参数。</summary>
-    public void SelectTool(ToolSpec spec, string? payload = null)
+    public void SelectTool(ToolSpec spec, IReadOnlyDictionary<string, string>? payload = null)
     {
         foreach (var item in _list.Items.OfType<ListBoxItem>())
         {
@@ -181,7 +181,7 @@ public sealed class ToolGroupPage : Page
         }
 
         ShowTool(spec);
-        if (!string.IsNullOrEmpty(payload) && _views.TryGetValue(spec.Method, out var view))
-            view.SetFirstField(payload);
+        if (payload is not null && payload.Count > 0 && _views.TryGetValue(spec.Method, out var view))
+            view.ApplyResult(payload);
     }
 }

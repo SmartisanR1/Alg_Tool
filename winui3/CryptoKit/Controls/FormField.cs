@@ -42,7 +42,7 @@ public sealed class FormField
         }
 
         var panel = Ui.Stack(6);
-        panel.Children.Add(new TextBlock { Text = Spec.Label, FontSize = 12, Opacity = 0.7 });
+        panel.Children.Add(new TextBlock { Text = Spec.Label, FontSize = 13, Opacity = 0.75 });
         panel.Children.Add(CreateInput());
         if (!string.IsNullOrEmpty(Spec.Hint))
             panel.Children.Add(Ui.Hint(Spec.Hint));

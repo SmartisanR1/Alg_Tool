@@ -159,7 +159,7 @@ public static class Ui
         if (mono)
         {
             tb.FontFamily = Mono;
-            tb.FontSize = 12;
+            tb.FontSize = 14;
         }
         tb.IsSpellCheckEnabled = false;
         tb.IsTextPredictionEnabled = false;

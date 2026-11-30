@@ -183,9 +183,9 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>全局搜索跳转：先切到目标分组，再选中具体工具。</summary>
-    private void SendTo(ToolSpec target, string payload) => OpenTool(target, payload);
+    private void SendTo(ToolSpec target, IReadOnlyDictionary<string, string> payload) => OpenTool(target, payload);
 
-    private void OpenTool(ToolSpec spec, string? payload = null)
+    private void OpenTool(ToolSpec spec, IReadOnlyDictionary<string, string>? payload = null)
     {
         Navigate(spec.Group);
         if (ContentFrame.Content is ToolGroupPage group)
