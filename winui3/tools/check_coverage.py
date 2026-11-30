@@ -35,6 +35,7 @@ INTERNAL = {
     "ReadFile": "引擎内部文件读取辅助，文件选择由 WinUI3 原生完成",
     "Version": "设置页通过 CallRawAsync 直接调用（非工具面板）",
     "GenerateCSR": "被 GenerateCSRWithKey 取代（同时返回私钥/公钥）",
+    "SM2GenerateKey": "被 SM2GenerateRawKey 取代（裸私钥/裸公钥可直接贯穿加解密与签名，PEM 版已不暴露）",
 }
 
 METHOD_RE = re.compile(r"^func \(e \*Engine\) (\w+)\(", re.M)

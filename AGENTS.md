@@ -76,6 +76,7 @@ winui3/CryptoKit/       # C# WinUI3 项目
 - **导航与页面缓存**：`MainWindow` 按 `ToolCatalog.Groups` 生成导航项，页面实例按 Tag 缓存在 `_pages`；新增分组只需改 Catalog，不要改 XAML 菜单。
 - **视觉基线**：`App.xaml` 里的 `Ck*` 样式是唯一设计来源（Fluent CardBackground/CardStroke + 主题色，圆角 4/6，字号 26/15/14/13/12/11）。**不要在代码里写死颜色**——写死会在深色模式下失效；新增控件走 `Controls/Ui.cs` 的工厂方法（`Card` / `Row` / `Inset` / `Chip` / `PageHeader` / `SettingRow`）。
 - **表单排版与显隐**：`FieldSpec` 支持 `.In("连接")` 分组与 `.ShowWhen("transport","tls","tlcp")` 条件显示（例：报文以 plain 发送时不显示证书参数）。布局由 `ToolView` 统一渲染，短控件左标签右控件、长控件（Hex/多行/文件）占满整行。
+- **密钥流程（重要）**：每个算法只保留一个密钥生成入口，统一用裸 Hex / DER Hex 贯穿加解密与签名验签，**不再单独暴露 PEM 生成工具**（PEM 版引擎方法保留，加入 `check_coverage.py` 的 `INTERNAL`）。密钥生成工具用 `.Result("privHex","pubHex")`（RSA/ECC）或 `.Result("rawPriv","rawPub")`（SM2）限定结果只显示可直接复制的一对密钥；字段文案统一写「公钥（Hex）/ 私钥（Hex）」并提示从生成结果复制。`ToolFlows` 负责把结果带入加解密/签名工具，`ToolView.Aliases` 需认识 `rawPriv`/`rawPub` 才能正确回填。
 - **请求/结果字段名**：与 Go 端 JSON tag 完全一致；结果由 `ResultPanel` 直接按 JSON 字段渲染，不为每个结果结构体建 C# 模型（字段中文名在 `ResultPanel.Labels` 里补）。
 - **文件选择**：用 WinUI3 原生 `FileOpenPicker` / `FileSavePicker`（**不再经 Go**），拿到路径后传给引擎的文件类方法。
 - **主题/强调色**：无需手动处理——WinUI3 的 Fluent 2 资源自动跟随系统深浅色与强调色；三态主题切换见 `Services/ThemeService.cs` + `MainWindow.OnThemeClick`。

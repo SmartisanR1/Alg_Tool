@@ -20,10 +20,10 @@ public sealed class ResultPanel : StackPanel
         ["extra"] = "附加信息",
         ["privateKey"] = "私钥",
         ["publicKey"] = "公钥",
-        ["privHex"] = "私钥（DER Hex）",
-        ["pubHex"] = "公钥（DER Hex）",
-        ["rawPriv"] = "裸私钥（Hex）",
-        ["rawPub"] = "裸公钥（Hex）",
+        ["privHex"] = "私钥（Hex，复制到解密 / 签名）",
+        ["pubHex"] = "公钥（Hex，复制到加密 / 验签）",
+        ["rawPriv"] = "私钥 · 裸 Hex（32 字节，用于解密 / 签名）",
+        ["rawPub"] = "公钥 · 裸 Hex（64 字节，用于加密 / 验签）",
         ["masterPrivateKey"] = "主私钥",
         ["masterPublicKey"] = "主公钥",
         ["ciphertext"] = "密文",
@@ -141,7 +141,11 @@ public sealed class ResultPanel : StackPanel
         });
     }
 
-    public void Show(JsonElement element)
+    /// <summary>
+    /// 展示结果。<paramref name="onlyFields"/> 非空时只呈现列出的字段（按给定顺序），
+    /// 用于密钥生成结果：引擎会同时返回 PEM/DER/裸密钥，界面只给出可直接使用的那一套。
+    /// </summary>
+    public void Show(JsonElement element, string[]? onlyFields = null)
     {
         Clear();
 
@@ -186,13 +190,28 @@ public sealed class ResultPanel : StackPanel
         }
 
         var shown = 0;
-        foreach (var p in element.EnumerateObject())
+        if (onlyFields is { Length: > 0 })
         {
-            if (p.Name is "success" or "error") continue;
-            var value = FormatValue(p.Value);
-            if (value.Length == 0) continue;
-            AddRow(Label(p.Name), value);
-            shown++;
+            foreach (var name in onlyFields)
+            {
+                if (name is "success" or "error") continue;
+                if (!element.TryGetProperty(name, out var prop)) continue;
+                var value = FormatValue(prop);
+                if (value.Length == 0) continue;
+                AddRow(Label(name), value);
+                shown++;
+            }
+        }
+        else
+        {
+            foreach (var p in element.EnumerateObject())
+            {
+                if (p.Name is "success" or "error") continue;
+                var value = FormatValue(p.Value);
+                if (value.Length == 0) continue;
+                AddRow(Label(p.Name), value);
+                shown++;
+            }
         }
 
         if (shown == 0)

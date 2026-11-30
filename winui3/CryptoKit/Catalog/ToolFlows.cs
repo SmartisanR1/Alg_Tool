@@ -25,8 +25,7 @@ public static class ToolFlows
         ["Ed25519KeyGen"] = new[] { "Ed25519Sign", "Ed25519Verify" },
         ["Ed448KeyGen"] = new[] { "Ed448Sign", "Ed448Verify" },
         // 国密
-        ["SM2GenerateKey"] = new[] { "SM2Encrypt", "SM2Decrypt", "SM2Sign", "SM2Verify", "SM2KeyAgreement" },
-        ["SM2GenerateRawKey"] = new[] { "SM2Encrypt", "SM2Decrypt", "SM2Sign", "SM2Verify" },
+        ["SM2GenerateRawKey"] = new[] { "SM2Encrypt", "SM2Decrypt", "SM2Sign", "SM2Verify", "SM2KeyAgreement", "SM3HashWithID" },
         ["SM9GenerateMasterKey"] = new[] { "SM9GenerateSignKey" },
         ["SM9GenerateEncMasterKey"] = new[] { "SM9GenerateEncKey", "SM9WrapKey", "SM9Encrypt" },
         ["SM9GenerateEncKey"] = new[] { "SM9Decrypt", "SM9UnwrapKey" },

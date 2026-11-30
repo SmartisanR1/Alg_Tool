@@ -116,8 +116,22 @@ public sealed class ToolSpec
     public bool LongRunning { get; init; }
     public int TimeoutSeconds { get; init; } = 60;
 
+    /// <summary>
+    /// 结果只展示这些字段（按给定顺序）。用于密钥生成结果：引擎会一次性返回
+    /// PEM / DER / 裸密钥多套表示，界面只呈现可直接使用的那一套，避免用户
+    /// 面对多个「公钥 / 私钥」不知道该复制哪个。
+    /// </summary>
+    public string[]? ResultFields { get; set; }
+
     /// <summary>用于全局搜索匹配。</summary>
     public string SearchText => $"{Title} {Method} {Description}";
+
+    /// <summary>限制结果展示字段，例如 <c>.Result("rawPriv", "rawPub")</c>。</summary>
+    public ToolSpec Result(params string[] fields)
+    {
+        ResultFields = fields;
+        return this;
+    }
 }
 
 /// <summary>导航分组元数据。</summary>

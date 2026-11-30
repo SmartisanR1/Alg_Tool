@@ -339,10 +339,10 @@ public sealed class ToolView : StackPanel
             var seconds = _spec.TimeoutSeconds > 0 ? _spec.TimeoutSeconds : 60;
             var element = await _engine.CallRawAsync(_spec.Method, TimeSpan.FromSeconds(seconds), args);
 
-            _lastPrimary = ExtractPrimary(element, out var fields);
+            _lastPrimary = ExtractPrimary(element, _spec.ResultFields, out var fields);
             _lastResultFields.Clear();
             foreach (var kv in fields) _lastResultFields[kv.Key] = kv.Value;
-            _results.Show(element);
+            _results.Show(element, _spec.ResultFields);
 
             // 成功不再插入提示条：结果卡片本身就是反馈，页面高度也不会跳动
             _status.IsOpen = false;
@@ -367,7 +367,7 @@ public sealed class ToolView : StackPanel
     }
 
     /// <summary>取结果中最适合继续使用的主值（等宽文本，不含 JSON 包装）。</summary>
-    private static string ExtractPrimary(JsonElement element, out Dictionary<string, string> allFields)
+    private static string ExtractPrimary(JsonElement element, string[]? onlyFields, out Dictionary<string, string> allFields)
     {
         allFields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (element.ValueKind != JsonValueKind.Object) return element.GetRawText();
@@ -380,11 +380,13 @@ public sealed class ToolView : StackPanel
                 if (text.Length > 0) allFields[p.Name] = text;
             }
         }
-        string[] preferred =
-        {
-            "privateKey", "publicKey", "data", "key", "sharedSecret", "ciphertext", "cipher",
-            "csr", "cert", "signature", "block", "out", "response",
-        };
+        string[] preferred = onlyFields is { Length: > 0 }
+            ? onlyFields
+            : new[]
+            {
+                "privateKey", "publicKey", "data", "key", "sharedSecret", "ciphertext", "cipher",
+                "csr", "cert", "signature", "block", "out", "response",
+            };
         foreach (var name in preferred)
             if (allFields.TryGetValue(name, out var text) && text.Length > 0) return text;
         return "";
@@ -431,7 +433,7 @@ public sealed class ToolView : StackPanel
     {
         foreach (var field in _fields)
         {
-            foreach (var alias in Aliases(field.Spec.Name))
+            foreach (var alias in Aliases(field.Spec))
             {
                 if (fields.TryGetValue(alias, out var value) && value.Length > 0)
                 {
@@ -442,21 +444,31 @@ public sealed class ToolView : StackPanel
         }
     }
 
-    private static string[] Aliases(string targetField)
+    private static string[] Aliases(FieldSpec target)
     {
-        if (targetField.Equals("publicKey", StringComparison.OrdinalIgnoreCase))
-            return new[] { "publicKey", "pubHex", "pub", "masterPublicKey" };
-        if (targetField.Equals("privateKey", StringComparison.OrdinalIgnoreCase))
-            return new[] { "privateKey", "privHex", "priv", "masterPrivateKey" };
-        if (targetField.Equals("masterPublicKey", StringComparison.OrdinalIgnoreCase))
-            return new[] { "masterPublicKey", "publicKey" };
-        if (targetField.Equals("masterPriv", StringComparison.OrdinalIgnoreCase))
-            return new[] { "masterPrivateKey", "privateKey" };
-        if (targetField.Equals("ciphertext", StringComparison.OrdinalIgnoreCase))
+        var name = target.Name;
+        // SM2 的加解密字段都叫 key，必须按标签区分公私，否则会把裸私钥
+        // 填进公钥框（rawPriv 与 rawPub 同时存在于生成结果中）。
+        if (name.Equals("masterPriv", StringComparison.OrdinalIgnoreCase))
+            return new[] { "masterPriv", "masterPrivateKey", "privateKey", "rawPriv" };
+        var wantsPublic = name.Contains("public", StringComparison.OrdinalIgnoreCase)
+            || target.Label.Contains("公钥");
+        var wantsPrivate = name.Contains("private", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("priv", StringComparison.OrdinalIgnoreCase)
+            || target.Label.Contains("私钥");
+        if (wantsPublic)
+            return name.Equals("key", StringComparison.OrdinalIgnoreCase)
+                ? new[] { "rawPub", "pubHex", "publicKey", "masterPublicKey", "key" }
+                : new[] { name, "rawPub", "pubHex", "publicKey", "masterPublicKey" };
+        if (wantsPrivate)
+            return name.Equals("key", StringComparison.OrdinalIgnoreCase)
+                ? new[] { "rawPriv", "privHex", "privateKey", "masterPrivateKey", "key" }
+                : new[] { name, "rawPriv", "privHex", "privateKey", "masterPrivateKey" };
+        if (name.Equals("key", StringComparison.OrdinalIgnoreCase))
+            return new[] { "key", "sharedSecret", "keyPem" };
+        if (name.Equals("ciphertext", StringComparison.OrdinalIgnoreCase))
             return new[] { "ciphertext", "cipher", "data" };
-        if (targetField.Equals("key", StringComparison.OrdinalIgnoreCase))
-            return new[] { "sharedSecret", "key", "keyPem" };
-        return new[] { targetField };
+        return new[] { name };
     }
 
     private void Reset()

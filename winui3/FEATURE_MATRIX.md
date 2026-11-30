@@ -4,8 +4,8 @@
 > 覆盖率校验：`python3 winui3/tools/check_coverage.py`。
 
 - Go 引擎可调用方法：**153**
-- 已登记工具入口：**150**
-- 无需 UI 的内部方法：**3**
+- 已登记工具入口：**149**
+- 无需 UI 的内部方法：**4**
 
 | 引擎方法 | 界面分组 | 工具入口 | 主要参数 | 状态 |
 |---|---|---|---|---|
@@ -83,7 +83,7 @@
 | `MLKEMKeyGen` | 后量子 | ML-KEM 生成密钥 | `paramSet` | 已覆盖 |
 | `MakeGMEnvelope` | 国密算法 | 制作国密信封 | `senderPriv`, `receiverPub`, `data` | 已覆盖 |
 | `OpenGMEnvelope` | 国密算法 | 打开国密信封 | `receiverPriv`, `senderPub`, `envelopeData` | 已覆盖 |
-| `PacketPerfTest` | 协议联调 | 报文性能测试 | `host`, `port`, `network`, `transport`, `serverName`, `headerLength`, `timeoutSec`, `concurrency`, `count`, `payloadFormat`, `payload`, `insecureSkipVerify`, `caCertPem`, `clientCertPem`, `clientKeyPem`, `clientEncCertPem`, `clientEncKeyPem` | 已覆盖 |
+| `PacketPerfTest` | 协议联调 | 报文性能测试 | `host`, `port`, `network`, `transport`, `serverName`, `timeoutSec`, `concurrency`, `count`, `headerLength`, `payloadFormat`, `payload`, `insecureSkipVerify`, `caCertPem`, `clientCertPem`, `clientKeyPem`, `clientEncCertPem`, `clientEncKeyPem` | 已覆盖 |
 | `PaddingApply` | 编码与格式 | 添加填充 | `data`, `mode`, `blockSize` | 已覆盖 |
 | `PaddingRemove` | 编码与格式 | 移除填充 | `data`, `mode`, `blockSize` | 已覆盖 |
 | `ParseASN1` | 编码与格式 | 解析 ASN.1 | `data`, `format` | 已覆盖 |
@@ -111,8 +111,8 @@
 | `SM2DecryptPIN` | 金融密码 | SM2 解密 PIN Block | `key`, `block` | 已覆盖 |
 | `SM2Encrypt` | 国密算法 | SM2 加密 | `key`, `mode`, `data` | 已覆盖 |
 | `SM2EncryptPIN` | 金融密码 | SM2 加密 PIN Block | `key`, `block` | 已覆盖 |
-| `SM2GenerateKey` | 国密算法 | SM2 生成密钥（PEM） | 无参数 | 已覆盖 |
-| `SM2GenerateRawKey` | 国密算法 | SM2 生成裸密钥 | 无参数 | 已覆盖 |
+| `SM2GenerateKey` | — | — | — | 内部辅助：被 SM2GenerateRawKey 取代（裸私钥/裸公钥可直接贯穿加解密与签名，PEM 版已不暴露） |
+| `SM2GenerateRawKey` | 国密算法 | SM2 生成密钥 | 无参数 | 已覆盖 |
 | `SM2KeyAgreement` | 国密算法 | SM2 密钥协商 | `privateKey`, `peerPublicKey`, `myId`, `peerId`, `keyLen`, `initiator` | 已覆盖 |
 | `SM2Sign` | 国密算法 | SM2 签名 | `privateKey`, `id`, `data` | 已覆盖 |
 | `SM2Verify` | 国密算法 | SM2 验签 | `publicKey`, `id`, `data`, `signature` | 已覆盖 |
@@ -137,7 +137,7 @@
 | `SM9UnwrapKey` | 国密算法 | SM9 密钥解封装 | `userPrivateKey`, `uid`, `cipher`, `keyLen` | 已覆盖 |
 | `SM9Verify` | 国密算法 | SM9 验签 | `masterPublicKey`, `uid`, `data`, `signature` | 已覆盖 |
 | `SM9WrapKey` | 国密算法 | SM9 密钥封装 | `masterPublicKey`, `uid`, `keyLen` | 已覆盖 |
-| `SendPacket` | 协议联调 | 报文收发 | `host`, `port`, `network`, `transport`, `serverName`, `headerLength`, `timeoutSec`, `payloadFormat`, `payload`, `filePath`, `responseFormat`, `insecureSkipVerify`, `caCertPem`, `clientCertPem`, `clientKeyPem`, `clientEncCertPem`, `clientEncKeyPem` | 已覆盖 |
+| `SendPacket` | 协议联调 | 报文收发 | `host`, `port`, `network`, `transport`, `headerLength`, `timeoutSec`, `payloadFormat`, `payload`, `filePath`, `responseFormat`, `serverName`, `insecureSkipVerify`, `caCertPem`, `clientCertPem`, `clientKeyPem`, `clientEncCertPem`, `clientEncKeyPem` | 已覆盖 |
 | `StringToHex` | 编码与格式 | 文本 → Hex | `str` | 已覆盖 |
 | `TDESDecrypt` | 金融密码 | 金融 TDES 解密 | `mode`, `key`, `iv`, `padding`, `data` | 已覆盖 |
 | `TDESEncrypt` | 金融密码 | 金融 TDES 加密 | `mode`, `key`, `iv`, `padding`, `data` | 已覆盖 |
