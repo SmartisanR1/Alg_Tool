@@ -24,6 +24,7 @@ public sealed class EngineClient : IDisposable
 
     private Process? _process;
     private StreamWriter? _stdin;
+    private readonly object _startLock = new();
     private readonly object _writeLock = new();
     private long _nextId;
     private bool _disposed;
@@ -42,6 +43,12 @@ public sealed class EngineClient : IDisposable
 
     /// <summary>启动引擎子进程。引擎必须与本程序位于同一目录。</summary>
     public void Start()
+    {
+        lock (_startLock)
+            StartCore();
+    }
+
+    private void StartCore()
     {
         if (IsRunning) return;
 
@@ -288,8 +295,9 @@ public sealed class EngineClient : IDisposable
 
     private void EnsureStarted()
     {
-        if (!IsRunning)
-            throw new EngineException("密码引擎未运行，请到「设置 · 关于」重启引擎。");
+        if (IsRunning) return;
+        try { Start(); }
+        catch (Exception ex) { throw new EngineException($"密码引擎启动失败：{ex.Message}"); }
     }
 
     private void StopProcess()

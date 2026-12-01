@@ -93,8 +93,8 @@ public sealed partial class MainWindow : Window
                 var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
                 var maxW = Math.Max(1, (int)(work.Width * 0.94));
                 var maxH = Math.Max(1, (int)(work.Height * 0.92));
-                var minW = Math.Min(1040 * scale, maxW);
-                var minH = Math.Min(680 * scale, maxH);
+                var minW = Math.Min(900 * scale, maxW);
+                var minH = Math.Min(600 * scale, maxH);
                 w = Math.Min(Math.Max(w, minW), maxW);
                 h = Math.Min(Math.Max(h, minH), maxH);
             }
@@ -113,7 +113,10 @@ public sealed partial class MainWindow : Window
         WireSearch();
         WireShortcuts();
 
-        Navigate("home");
+        // 直接进入最近使用的工具；首次启动进入第一个算法工具，不增加首页中转。
+        var firstTool = _settings.RecentTools.Select(ToolCatalog.Find).FirstOrDefault(t => t is not null)
+            ?? ToolCatalog.All.FirstOrDefault();
+        Navigate(firstTool is null ? "recent" : $"tool:{firstTool.Method}");
     }
 
     // ── 导航 ──────────────────────────────────────────────────────────
@@ -123,7 +126,6 @@ public sealed partial class MainWindow : Window
         NavView.MenuItems.Clear();
         NavView.FooterMenuItems.Clear();
 
-        NavView.MenuItems.Add(NavItem("首页", "home", "\uE80F"));
         NavView.MenuItems.Add(NavItem("最近使用", "recent", "\uE823"));
         NavView.MenuItems.Add(new NavigationViewItemSeparator());
 
@@ -179,7 +181,6 @@ public sealed partial class MainWindow : Window
 
     private object CreatePage(string tag) => tag switch
     {
-        "home" => new HomePage(_settings, spec => OpenTool(spec), OpenGroup),
         "recent" => new RecentToolsPage(_settings, spec => OpenTool(spec)),
         _ when tag.StartsWith("group:", StringComparison.Ordinal) && ToolCatalog.Groups.FirstOrDefault(g => g.Tag == tag[6..]) is { } group
             => new ToolGroupPage(group, ToolCatalog.ByGroup(group.Tag), spec => OpenTool(spec)),
@@ -195,8 +196,6 @@ public sealed partial class MainWindow : Window
         _ when tag.StartsWith("tool:", StringComparison.Ordinal) => tag[5..],
         _ => tag,
     };
-
-    private void OpenGroup(GroupSpec group) => Navigate($"group:{group.Tag}");
 
     private void RememberTool(string tag)
     {

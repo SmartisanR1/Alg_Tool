@@ -30,9 +30,10 @@ Microsoft.UI.Xaml.dll  # Windows App SDK 原生运行时（自包含部署）
 resources.pri          # MRT 资源表（XAML 加载必需）
 CryptoKitEngine.exe    # 本地 Go 密码引擎
 README.txt             # 使用说明
+启动 CryptoKit.bat    # Windows 下醒目的启动入口
 ```
 
-**整目录复制到任意位置即可运行**，双击 `CryptoKit.exe`。不要单独移动或删除
+发布 ZIP 解压后主程序直接位于根目录，也可双击「启动 CryptoKit.bat」。**整目录复制到任意位置即可运行**。不要单独移动或删除
 `CryptoKitEngine.exe` 及任何运行时 DLL，主程序依赖同目录文件完成启动。
 
 > ⚠️ **不要启用 `PublishSingleFile`（单文件发布）**。WinUI3 自包含 + 单文件模式存在

@@ -141,28 +141,33 @@ jobs:
           if (Test-Path $log) { throw "出现主窗口但存在 startup-error.log：`n$(Get-Content $log -Raw -ErrorAction SilentlyContinue)" }
           Write-Host "已清理测试进程。"
 
-      # 发布包结构：README.txt + CryptoKit/（主程序、运行时、engine/、语言资源）。
-      # 运行时 DLL 必须与 exe 同目录，所以只在外层加一个文件夹，避免用户面对一地文件。
+      # 将主程序直接放在解压根目录，并增加醒目的启动脚本，减少用户寻找 exe 的步骤。
+      # WinUI/.NET 运行时 DLL 必须和 exe 同目录，不能再嵌套独立的 CryptoKit 子目录。
       - name: 打包 zip
         shell: pwsh
         run: |
           if (Test-Path bundle) { Remove-Item -Recurse -Force bundle }
-          New-Item -ItemType Directory -Force -Path "bundle\CryptoKit" | Out-Null
-          Copy-Item -Path "publish\*" -Destination "bundle\CryptoKit" -Recurse -Force
+          New-Item -ItemType Directory -Force -Path "bundle" | Out-Null
+          Copy-Item -Path "publish\*" -Destination "bundle" -Recurse -Force
           @"
           CryptoKit 便携版
           ========================================
-          解压后进入 CryptoKit\ 目录，双击 CryptoKit.exe 即可运行。
+          解压后双击「启动 CryptoKit.bat」或 CryptoKit.exe 即可运行。
 
           CryptoKit.exe            主程序
+          启动 CryptoKit.bat       一键启动入口
           engine\                  本地密码引擎（自动拉起/退出）
           *.dll / *.pri            .NET 与 Windows App SDK 运行时，必需，勿删
           en-US\ / zh-Hans\        中英文资源
 
           所有计算在本地完成；设置保存在同目录 settings.json。
           运行时 DLL 必须与 CryptoKit.exe 同目录，不能单独移走。
-          "@ | Set-Content -Path "bundle\使用说明.txt" -Encoding utf8
-          Copy-Item -Path "bundle\使用说明.txt" -Destination "bundle\CryptoKit\README.txt" -Force
+          "@ | Set-Content -Path "bundle\先看我-运行说明.txt" -Encoding utf8
+          @'
+          @echo off
+          start "" "%~dp0CryptoKit.exe"
+          '@ | Set-Content -Path "bundle\启动 CryptoKit.bat" -Encoding ascii
+          Copy-Item -Path "bundle\先看我-运行说明.txt" -Destination "bundle\README.txt" -Force
           Compress-Archive -Path "bundle\*" -DestinationPath "CryptoKit-v1.0.0-win-x64.zip" -CompressionLevel Optimal
 
       # 把 v1.0.0 标签移动到当前提交（--force 幂等覆盖旧标签）。

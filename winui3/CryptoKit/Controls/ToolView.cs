@@ -51,7 +51,7 @@ public sealed class ToolView : StackPanel
         _engine = engine;
         _sendTo = sendTo;
 
-        Spacing = 18;
+        Spacing = 14;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         SizeChanged += OnSizeChanged;
 
@@ -122,9 +122,9 @@ public sealed class ToolView : StackPanel
         if (Children.Count < 2 || Children[1] is not Grid grid || grid.Tag is not WorkspaceComplexity complexity || grid.Children.Count < 2 || grid.Children[1] is not FrameworkElement result) return;
         var required = complexity switch
         {
-            WorkspaceComplexity.Compact => 900,
-            WorkspaceComplexity.Standard => 1180,
-            _ => 1380,
+            WorkspaceComplexity.Compact => 760,
+            WorkspaceComplexity.Standard => 1000,
+            _ => 1160,
         };
         var wide = e.NewSize.Width >= required;
         if (wide)
@@ -182,7 +182,7 @@ public sealed class ToolView : StackPanel
     private FrameworkElement BuildForm()
     {
         // One focused surface for inputs, with section labels creating hierarchy inside.
-        var body = new StackPanel { Spacing = 16 };
+        var body = new StackPanel { Spacing = 12 };
 
         if (_fields.Count == 0)
         {
@@ -214,7 +214,7 @@ public sealed class ToolView : StackPanel
         }
 
         body.Children.Add(BuildActions());
-        return Ui.Card(body, 20);
+        return Ui.Card(body, 16);
     }
 
     private FrameworkElement BuildActions()

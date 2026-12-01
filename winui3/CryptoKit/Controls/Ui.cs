@@ -314,7 +314,7 @@ public static class Ui
 
     // ── 输入 ──────────────────────────────────────────────────────────
 
-    public static TextBox Box(string text = "", bool multiline = false, int rows = 4, bool mono = false)
+    public static TextBox Box(string text = "", bool multiline = false, int rows = 3, bool mono = false)
     {
         var tb = new TextBox
         {

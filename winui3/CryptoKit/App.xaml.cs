@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 namespace CryptoKit;
 
 /// <summary>
-/// 应用入口：拉起随程序提供的 Go 密码引擎、加载便携设置、应用主题，然后展示主窗口。
+/// 应用入口：先展示主窗口，再在后台拉起 Go 密码引擎，避免引擎启动拖慢首屏。
 /// 前端以便携目录方式发布，密码引擎是唯一需要保留在同目录的协作程序。
 ///
 /// 健壮性设计：任何启动阶段异常都会写入 startup-error.log 并用原生 MessageBox 告知
@@ -38,20 +38,6 @@ public partial class App : Application
     {
         _settings.Load();
 
-        // 先拉起引擎再显示窗口：窗口出现时引擎进程必然已就绪（或已明确失败并落盘），
-        // 避免「窗口已出现但引擎尚未启动」的竞态，也便于 CI 冒烟测试稳定判定。
-        string? engineError = null;
-        try
-        {
-            _engine.Start();
-        }
-        catch (Exception ex)
-        {
-            engineError = ex.Message;
-            // 必须落盘：CI 冒烟测试只能读 startup-error.log，看不到 ContentDialog。
-            CrashLog.Write(ex, "启动密码引擎");
-        }
-
         // 主窗口创建/激活必须成功；失败则记录并退出，绝不留下无窗口的僵尸进程
         try
         {
@@ -67,9 +53,17 @@ public partial class App : Application
             return;
         }
 
-        // 引擎启动失败时仍展示窗口，明确告知用户缺失的文件，避免「点击没有反应」。
-        if (!string.IsNullOrEmpty(engineError))
-            _ = ShowEngineStartErrorAsync(engineError);
+        // 引擎启动不阻塞首屏。首次点击「执行」时 EnsureStarted 也会兜底启动，
+        // Start 内部加锁以处理后台启动与用户立即操作的竞态。
+        _ = Task.Run(() =>
+        {
+            try { _engine.Start(); }
+            catch (Exception ex)
+            {
+                CrashLog.Write(ex, "后台启动密码引擎");
+                MainAppWindow?.DispatcherQueue.TryEnqueue(() => _ = ShowEngineStartErrorAsync(ex.Message));
+            }
+        });
     }
 
     private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)

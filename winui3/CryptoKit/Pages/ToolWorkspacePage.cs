@@ -24,9 +24,9 @@ public sealed class ToolWorkspacePage : Page
                 ? WorkspaceComplexity.Standard : WorkspaceComplexity.Compact;
         _view.MaxWidth = complexity switch
         {
-            WorkspaceComplexity.Compact => 880,
-            WorkspaceComplexity.Standard => 1320,
-            _ => 1580,
+            WorkspaceComplexity.Compact => 900,
+            WorkspaceComplexity.Standard => 1000,
+            _ => 1160,
         };
         _view.HorizontalAlignment = HorizontalAlignment.Stretch;
 
@@ -35,8 +35,7 @@ public sealed class ToolWorkspacePage : Page
         Content = new ScrollViewer
         {
             Content = host,
-            Padding = new Thickness(complexity == WorkspaceComplexity.Compact ? 48 : 36, 32,
-                complexity == WorkspaceComplexity.Compact ? 48 : 36, 40),
+            Padding = new Thickness(20, 20, 20, 24),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };

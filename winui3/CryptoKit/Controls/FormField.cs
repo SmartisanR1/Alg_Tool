@@ -127,7 +127,11 @@ public sealed class FormField
         _textMode.Toggled += OnTextModeToggled;
         sp.Children.Add(_textMode);
 
-        _text = Ui.Box(Spec.Default, multiline: true, rows: Spec.Rows, mono: true);
+        var keyField = Spec.Name.Contains("key", StringComparison.OrdinalIgnoreCase)
+            || Spec.Name.Contains("priv", StringComparison.OrdinalIgnoreCase)
+            || Spec.Name.Contains("pub", StringComparison.OrdinalIgnoreCase);
+        var rows = keyField ? 2 : Math.Min(Spec.Rows, 3);
+        _text = Ui.Box(Spec.Default, multiline: true, rows: rows, mono: true);
         _text.TextChanged += OnTextChanged;
         sp.Children.Add(_text);
 
