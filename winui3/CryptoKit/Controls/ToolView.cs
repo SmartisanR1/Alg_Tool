@@ -119,7 +119,7 @@ public sealed class ToolView : StackPanel
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (Children.Count < 2 || Children[1] is not Grid grid || grid.Tag is not WorkspaceComplexity complexity || grid.Children.Count < 2) return;
+        if (Children.Count < 2 || Children[1] is not Grid grid || grid.Tag is not WorkspaceComplexity complexity || grid.Children.Count < 2 || grid.Children[1] is not FrameworkElement result) return;
         var required = complexity switch
         {
             WorkspaceComplexity.Compact => 900,
@@ -132,8 +132,8 @@ public sealed class ToolView : StackPanel
             grid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
             grid.ColumnDefinitions[1].Width = new GridLength(1, GridUnitType.Star);
             grid.RowDefinitions.Clear();
-            Grid.SetColumn(grid.Children[1], 1);
-            Grid.SetRow(grid.Children[1], 0);
+            Grid.SetColumn(result, 1);
+            Grid.SetRow(result, 0);
             grid.ColumnSpacing = complexity == WorkspaceComplexity.Compact ? 16 : 24;
         }
         else
@@ -141,8 +141,8 @@ public sealed class ToolView : StackPanel
             grid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
             grid.ColumnDefinitions[1].Width = new GridLength(0);
             grid.RowDefinitions.Clear();
-            Grid.SetColumn(grid.Children[1], 0);
-            Grid.SetRow(grid.Children[1], 1);
+            Grid.SetColumn(result, 0);
+            Grid.SetRow(result, 1);
             grid.ColumnSpacing = 0;
             grid.RowSpacing = 20;
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

@@ -179,10 +179,10 @@ public sealed partial class MainWindow : Window
 
     private object CreatePage(string tag) => tag switch
     {
-        "home" => new HomePage(_settings, OpenTool, OpenGroup),
-        "recent" => new RecentToolsPage(_settings, OpenTool),
+        "home" => new HomePage(_settings, spec => OpenTool(spec), OpenGroup),
+        "recent" => new RecentToolsPage(_settings, spec => OpenTool(spec)),
         _ when tag.StartsWith("group:", StringComparison.Ordinal) && ToolCatalog.Groups.FirstOrDefault(g => g.Tag == tag[6..]) is { } group
-            => new ToolGroupPage(group, ToolCatalog.ByGroup(group.Tag), OpenTool),
+            => new ToolGroupPage(group, ToolCatalog.ByGroup(group.Tag), spec => OpenTool(spec)),
         "settings" => new SettingsPage(_engine, _settings, CycleTheme),
         _ when tag.StartsWith("tool:", StringComparison.Ordinal) && ToolCatalog.Find(tag[5..]) is { } spec
             => new ToolWorkspacePage(spec, _engine, SendTo),

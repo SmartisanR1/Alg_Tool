@@ -62,7 +62,7 @@ public sealed class HomePage : Page
         var recentCard = Ui.Card(recent, 20);
         recentCard.MaxWidth = 360;
         body.Children.Add(recentCard);
-        Grid.SetColumn(body.Children[^1], 1);
+        Grid.SetColumn(recentCard, 1);
         bool? stackedLayout = null;
         body.SizeChanged += (_, e) =>
         {
@@ -136,8 +136,9 @@ public sealed class HomePage : Page
             for (var i = 0; i < rows; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             for (var i = 0; i < grid.Children.Count; i++)
             {
-                Grid.SetColumn(grid.Children[i], i % columns);
-                Grid.SetRow(grid.Children[i], i / columns);
+                if (grid.Children[i] is not FrameworkElement child) continue;
+                Grid.SetColumn(child, i % columns);
+                Grid.SetRow(child, i / columns);
             }
         };
         section.Children.Add(grid);
@@ -188,8 +189,9 @@ public sealed class HomePage : Page
             for (var i = 0; i < rows; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             for (var i = 0; i < grid.Children.Count; i++)
             {
-                Grid.SetColumn(grid.Children[i], i % columns);
-                Grid.SetRow(grid.Children[i], i / columns);
+                if (grid.Children[i] is not FrameworkElement child) continue;
+                Grid.SetColumn(child, i % columns);
+                Grid.SetRow(child, i / columns);
             }
         };
         section.Children.Add(grid);
