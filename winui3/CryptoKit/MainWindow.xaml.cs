@@ -10,6 +10,7 @@ using CryptoKit.Pages;
 using CryptoKit.Services;
 using Windows.Graphics;
 using Windows.System;
+using System.Runtime.InteropServices;
 
 namespace CryptoKit;
 
@@ -75,11 +76,8 @@ public sealed partial class MainWindow : Window
         }
         catch { /* 忽略：退回系统默认标题栏 */ }
 
-        // 说明：AppWindow.MinSize 不存在，Window.MinWidth/MinHeight 属实验性 API，
-        // 稳定版不可用；初始尺寸在下方钳制到不小于 1080×640，运行中由布局自适应。
-
-        // 恢复窗口：上次最大化则继续最大化（首次启动默认最大化，铺满屏幕）；
-        // 否则恢复保存的尺寸，并钳制在当前显示器工作区内（分辨率变小/设置残留不导致窗口开不全）
+        // 恢复窗口：保存过最大化状态才最大化；首次启动以适中窗口呈现工作区。
+        // 尺寸按当前显示器工作区比例钳制，避免小屏或高 DPI 下窗口被裁切。
         if (_settings.IsMaximized)
         {
             try { if (AppWindow.Presenter is OverlappedPresenter op) op.Maximize(); }
@@ -87,12 +85,18 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            var (w, h) = (_settings.WindowWidth, _settings.WindowHeight);
+            var scale = GetWindowScale();
+            var w = _settings.WindowWidth * scale;
+            var h = _settings.WindowHeight * scale;
             try
             {
                 var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
-                w = Math.Min(Math.Max(w, 900), work.Width);
-                h = Math.Min(Math.Max(h, 560), work.Height);
+                var maxW = Math.Max(1, (int)(work.Width * 0.94));
+                var maxH = Math.Max(1, (int)(work.Height * 0.92));
+                var minW = Math.Min(1040 * scale, maxW);
+                var minH = Math.Min(680 * scale, maxH);
+                w = Math.Min(Math.Max(w, minW), maxW);
+                h = Math.Min(Math.Max(h, minH), maxH);
             }
             catch { /* 忽略：钳制失败则按原尺寸 */ }
             if (w > 0 && h > 0)
@@ -109,8 +113,7 @@ public sealed partial class MainWindow : Window
         WireSearch();
         WireShortcuts();
 
-        // 无首页：默认打开报文收发（常用调试入口）
-        Navigate("tool:SendPacket");
+        Navigate("home");
     }
 
     // ── 导航 ──────────────────────────────────────────────────────────
@@ -120,7 +123,11 @@ public sealed partial class MainWindow : Window
         NavView.MenuItems.Clear();
         NavView.FooterMenuItems.Clear();
 
-        // 置顶常用入口：报文收发（启动默认打开）
+        NavView.MenuItems.Add(NavItem("首页", "home", "\uE80F"));
+        NavView.MenuItems.Add(NavItem("最近使用", "recent", "\uE823"));
+        NavView.MenuItems.Add(new NavigationViewItemSeparator());
+
+        // 常用的协议联调入口
         NavView.MenuItems.Add(NavItem("报文收发", "tool:SendPacket", "\uE774"));
         NavView.MenuItems.Add(new NavigationViewItemSeparator());
 
@@ -159,9 +166,6 @@ public sealed partial class MainWindow : Window
 
     private void Navigate(string tag)
     {
-        // 分组节点本身不打开页面（它的子节点才是工具）
-        if (tag.StartsWith("group:", StringComparison.Ordinal)) return;
-
         if (!_pages.TryGetValue(tag, out var page))
         {
             page = CreatePage(tag);
@@ -175,6 +179,10 @@ public sealed partial class MainWindow : Window
 
     private object CreatePage(string tag) => tag switch
     {
+        "home" => new HomePage(_settings, OpenTool, OpenGroup),
+        "recent" => new RecentToolsPage(_settings, OpenTool),
+        _ when tag.StartsWith("group:", StringComparison.Ordinal) && ToolCatalog.Groups.FirstOrDefault(g => g.Tag == tag[6..]) is { } group
+            => new ToolGroupPage(group, ToolCatalog.ByGroup(group.Tag), OpenTool),
         "settings" => new SettingsPage(_engine, _settings, CycleTheme),
         _ when tag.StartsWith("tool:", StringComparison.Ordinal) && ToolCatalog.Find(tag[5..]) is { } spec
             => new ToolWorkspacePage(spec, _engine, SendTo),
@@ -187,6 +195,8 @@ public sealed partial class MainWindow : Window
         _ when tag.StartsWith("tool:", StringComparison.Ordinal) => tag[5..],
         _ => tag,
     };
+
+    private void OpenGroup(GroupSpec group) => Navigate($"group:{group.Tag}");
 
     private void RememberTool(string tag)
     {
@@ -243,21 +253,6 @@ public sealed partial class MainWindow : Window
         ToolSearch.TextChanged += OnSearchTextChanged;
         ToolSearch.SuggestionChosen += OnSuggestionChosen;
         ToolSearch.QuerySubmitted += OnQuerySubmitted;
-    }
-
-    private static void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
-    {
-        var query = sender.Text.Trim();
-        if (query.Length == 0)
-        {
-            sender.ItemsSource = null;
-            return;
-        }
-
-        sender.ItemsSource = ToolCatalog.All
-            .Where(t => t.SearchText.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .Take(30)
-            .ToArray();
     }
 
     private void OnSuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
@@ -356,8 +351,9 @@ public sealed partial class MainWindow : Window
             if (!isMaximized)
             {
                 var size = AppWindow.Size;
-                _settings.WindowWidth = size.Width;
-                _settings.WindowHeight = size.Height;
+                var scale = GetWindowScale();
+                _settings.WindowWidth = size.Width / scale;
+                _settings.WindowHeight = size.Height / scale;
             }
             _settings.Save();
         }
@@ -368,4 +364,26 @@ public sealed partial class MainWindow : Window
         // 释放引擎子进程：关闭 stdin 让引擎 EOF 退出并兜底 Kill，杜绝孤儿进程
         _engine.Dispose();
     }
+
+    private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        var query = sender.Text.Trim();
+        sender.ItemsSource = query.Length == 0 ? null : ToolCatalog.All
+            .Where(t => t.SearchText.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Take(30).ToArray();
+    }
+
+    private double GetWindowScale()
+    {
+        try
+        {
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            var dpi = GetDpiForWindow(hwnd);
+            return dpi > 0 ? dpi / 96d : 1d;
+        }
+        catch { return 1d; }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 }

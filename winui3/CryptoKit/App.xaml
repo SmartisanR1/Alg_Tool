@@ -13,7 +13,7 @@
                 设计基线（参照 Windows 11 设置 / PowerToys 的视觉语言）：
                   · 卡片用 Fluent 的 CardBackgroundFillColorDefault + CardStrokeColorDefault
                     两层结构（半透明卡面 + 1px 描边），叠在 Mica 上才是系统原生质感；
-                  · 圆角 4（控件/行）/ 6（卡片组），间距节奏 4-8-12-16-24；
+                  · 圆角 4（输入控件）/ 6（字段行）/ 10（主卡片），间距节奏 4-8-12-16-24；
                   · 字号阶梯 26 / 15 / 13 / 12 / 11，标题用 Segoe UI Variable Display。
                 这里用 Style + ThemeResource，主题切换时由主题引擎自动重解析，
                 所以不要在代码里写死颜色。
@@ -29,6 +29,14 @@
                 <Setter Property="FontFamily" Value="{StaticResource CkDisplayFont}" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
                 <Setter Property="FontSize" Value="26" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <Style x:Key="CkHeroTitle" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource CkDisplayFont}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FontSize" Value="34" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
@@ -78,8 +86,8 @@
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="6" />
-                <Setter Property="Padding" Value="16" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="20" />
             </Style>
 
             <!-- 行：表单里的单个字段，圆角更小、更密 -->
@@ -87,8 +95,8 @@
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="Padding" Value="14,12" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="14,10" />
             </Style>
 
             <!-- 内嵌表面：等宽文本区、结果行（比卡片更低一层） -->
@@ -119,9 +127,9 @@
 
             <!-- 页头图标徽章（Windows 设置模块页的做法） -->
             <Style x:Key="CkBadge" TargetType="Border">
-                <Setter Property="Width" Value="36" />
-                <Setter Property="Height" Value="36" />
-                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Width" Value="42" />
+                <Setter Property="Height" Value="42" />
+                <Setter Property="CornerRadius" Value="12" />
                 <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
                 <Setter Property="VerticalAlignment" Value="Top" />
             </Style>

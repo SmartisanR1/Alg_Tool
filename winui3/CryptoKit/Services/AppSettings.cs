@@ -13,8 +13,8 @@ public sealed class AppSettings
     private const string FileName = "settings.json";
 
     public ElementTheme Theme { get; set; } = ElementTheme.Default;
-    public double WindowWidth { get; set; } = 1180;
-    public double WindowHeight { get; set; } = 760;
+    public double WindowWidth { get; set; } = 1320;
+    public double WindowHeight { get; set; } = 840;
 
     /// <summary>窗口是否最大化。默认 false：轻量工具默认以适中尺寸启动，不遮挡整个桌面。</summary>
     public bool IsMaximized { get; set; } = false;
@@ -38,8 +38,8 @@ public sealed class AppSettings
             var data = JsonSerializer.Deserialize<AppSettings>(json);
             if (data is null) return;
             Theme = data.Theme;
-            WindowWidth = data.WindowWidth > 0 ? data.WindowWidth : 1180;
-            WindowHeight = data.WindowHeight > 0 ? data.WindowHeight : 760;
+            WindowWidth = data.WindowWidth > 0 ? data.WindowWidth : 1320;
+            WindowHeight = data.WindowHeight > 0 ? data.WindowHeight : 840;
             IsMaximized = data.IsMaximized;
             RecentTools = data.RecentTools ?? new();
         }

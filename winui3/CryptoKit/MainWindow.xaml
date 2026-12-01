@@ -33,19 +33,9 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- 全局工具搜索（Ctrl+K）。候选项由代码按 ToolCatalog 生成 -->
-            <AutoSuggestBox x:Name="ToolSearch"
-                            Grid.Column="1"
-                            Width="440"
-                            Height="32"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            PlaceholderText="搜索 150 个工具、算法名或方法名…（Ctrl+K）"
-                            FontSize="12"
-                            TextMemberPath="Title"
-                            DisplayMemberPath="Title"
-                            UpdateTextOnSelect="False"
-                            AutomationProperties.Name="全局工具搜索"/>
+            <TextBlock Grid.Column="1" Text="本地运行 · 数据仅保存在此设备" FontSize="12"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
             <Button x:Name="ThemeButton"
                     Grid.Column="2"
@@ -71,10 +61,21 @@
             PaneDisplayMode="Left"
             IsPaneToggleButtonVisible="True"
             IsPaneOpen="True"
-            OpenPaneLength="240"
+            OpenPaneLength="264"
             AlwaysShowHeader="False"
             SelectionChanged="OnNavSelectionChanged">
 
+            <NavigationView.PaneHeader>
+                <StackPanel Spacing="8" Margin="12,16,12,14">
+                    <TextBlock Text="工作区" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="4,0,0,0"/>
+                    <AutoSuggestBox x:Name="ToolSearch" Height="36"
+                                    PlaceholderText="搜索工具…（Ctrl+K）"
+                                    FontSize="12" TextMemberPath="Title" DisplayMemberPath="Title"
+                                    UpdateTextOnSelect="False"
+                                    AutomationProperties.Name="全局工具搜索"/>
+                </StackPanel>
+            </NavigationView.PaneHeader>
             <Frame x:Name="ContentFrame"/>
         </NavigationView>
     </Grid>

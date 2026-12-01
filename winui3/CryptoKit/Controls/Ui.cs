@@ -64,6 +64,12 @@ public static class Ui
         return Styled(tb, "CkPageTitle");
     }
 
+    public static TextBlock HeroTitle(string text)
+    {
+        var tb = new TextBlock { Text = text };
+        return Styled(tb, "CkHeroTitle");
+    }
+
     public static TextBlock Subtitle(string text)
     {
         var tb = new TextBlock { Text = text };
@@ -85,6 +91,17 @@ public static class Ui
 
     public static FontIcon Icon(string glyph, double size = 16)
         => new() { Glyph = glyph, FontFamily = IconFont, FontSize = size, VerticalAlignment = VerticalAlignment.Center };
+
+    public static Brush ThemeBrush(string key, string fallbackKey = "AccentFillColorDefaultBrush")
+    {
+        try
+        {
+            if (Application.Current.Resources.TryGetValue(key, out var value) && value is Brush brush) return brush;
+            if (Application.Current.Resources.TryGetValue(fallbackKey, out value) && value is Brush fallback) return fallback;
+        }
+        catch { /* theme resources can be unavailable during early startup */ }
+        return TransparentBrush;
+    }
 
     /// <summary>方法名/参数值的小胶囊（等宽 11px + 圆角描边）。</summary>
     public static Border Chip(string text)
