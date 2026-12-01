@@ -113,10 +113,9 @@ public sealed partial class MainWindow : Window
         WireSearch();
         WireShortcuts();
 
-        // 直接进入最近使用的工具；首次启动进入第一个算法工具，不增加首页中转。
-        var firstTool = _settings.RecentTools.Select(ToolCatalog.Find).FirstOrDefault(t => t is not null)
-            ?? ToolCatalog.All.FirstOrDefault();
-        Navigate(firstTool is null ? "recent" : $"tool:{firstTool.Method}");
+        // 启动后先显示分类入口，用户可从算法分组中选择具体工具。
+        var firstGroup = ToolCatalog.Groups.FirstOrDefault();
+        Navigate(firstGroup is null ? "settings" : $"group:{firstGroup.Tag}");
     }
 
     // ── 导航 ──────────────────────────────────────────────────────────
@@ -126,23 +125,20 @@ public sealed partial class MainWindow : Window
         NavView.MenuItems.Clear();
         NavView.FooterMenuItems.Clear();
 
-        NavView.MenuItems.Add(NavItem("最近使用", "recent", "\uE823"));
-        NavView.MenuItems.Add(new NavigationViewItemSeparator());
-
         // 常用的协议联调入口
         NavView.MenuItems.Add(NavItem("报文收发", "tool:SendPacket", "\uE774"));
         NavView.MenuItems.Add(new NavigationViewItemSeparator());
 
-        // 算法树：分组作为父节点（点击只展开/收起），工具作为子节点
+        // 算法树：分组作为父节点（点击只展开/收起），算法工作区作为子节点
         foreach (var group in ToolCatalog.Groups)
         {
             var parent = NavItem(group.Title, $"group:{group.Tag}", group.Glyph);
             parent.SelectsOnInvoked = false;
             ToolTipService.SetToolTip(parent, group.Description);
-            foreach (var tool in ToolCatalog.ByGroup(group.Tag))
+            foreach (var family in ToolFamilies.ByGroup(group.Tag))
             {
-                var child = NavItem(tool.Title, $"tool:{tool.Method}", "");
-                ToolTipService.SetToolTip(child, tool.Description);
+                var child = NavItem(family.Title, $"family:{family.Key}", "");
+                ToolTipService.SetToolTip(child, family.Description);
                 parent.MenuItems.Add(child);
             }
             NavView.MenuItems.Add(parent);
@@ -176,14 +172,14 @@ public sealed partial class MainWindow : Window
 
         ContentFrame.Content = page;
         SyncNavSelection(tag);
-        RememberTool(tag);
     }
 
     private object CreatePage(string tag) => tag switch
     {
-        "recent" => new RecentToolsPage(_settings, spec => OpenTool(spec)),
         _ when tag.StartsWith("group:", StringComparison.Ordinal) && ToolCatalog.Groups.FirstOrDefault(g => g.Tag == tag[6..]) is { } group
-            => new ToolGroupPage(group, ToolCatalog.ByGroup(group.Tag), spec => OpenTool(spec)),
+            => new ToolGroupPage(group, ToolFamilies.ByGroup(group.Tag), OpenToolFamily),
+        _ when tag.StartsWith("family:", StringComparison.Ordinal) && ToolFamilies.Find(tag[7..]) is { } family
+            => new ToolFamilyPage(family, _engine, SendTo),
         "settings" => new SettingsPage(_engine, _settings, CycleTheme),
         _ when tag.StartsWith("tool:", StringComparison.Ordinal) && ToolCatalog.Find(tag[5..]) is { } spec
             => new ToolWorkspacePage(spec, _engine, SendTo),
@@ -193,20 +189,10 @@ public sealed partial class MainWindow : Window
     private static string TitleFor(string tag) => tag switch
     {
         "settings" => "设置 · 关于",
+        _ when tag.StartsWith("family:", StringComparison.Ordinal) => ToolFamilies.Find(tag[7..])?.Title ?? tag[7..],
         _ when tag.StartsWith("tool:", StringComparison.Ordinal) => tag[5..],
         _ => tag,
     };
-
-    private void RememberTool(string tag)
-    {
-        if (!tag.StartsWith("tool:", StringComparison.Ordinal)) return;
-        var method = tag[5..];
-        _settings.RecentTools.RemoveAll(m => m.Equals(method, StringComparison.OrdinalIgnoreCase));
-        _settings.RecentTools.Insert(0, method);
-        if (_settings.RecentTools.Count > 8)
-            _settings.RecentTools.RemoveRange(8, _settings.RecentTools.Count - 8);
-        _settings.Save();
-    }
 
     private void SyncNavSelection(string tag)
     {
@@ -237,11 +223,15 @@ public sealed partial class MainWindow : Window
     /// <summary>全局搜索 / 下一步跳转：直接打开工具工作区。</summary>
     private void SendTo(ToolSpec target, IReadOnlyDictionary<string, string> payload) => OpenTool(target, payload);
 
+    private void OpenToolFamily(ToolFamily family) => Navigate($"family:{family.Key}");
+
     private void OpenTool(ToolSpec spec, IReadOnlyDictionary<string, string>? payload = null)
     {
-        Navigate($"tool:{spec.Method}");
-        if (payload is not null && ContentFrame.Content is ToolWorkspacePage workspace)
-            workspace.ApplyResult(payload);
+        var family = ToolFamilies.ForMethod(spec.Method);
+        if (family is null) return;
+        Navigate($"family:{family.Key}");
+        if (ContentFrame.Content is ToolFamilyPage workspace)
+            workspace.SelectTool(spec.Method, payload);
         ToolSearch.Text = "";
     }
 
