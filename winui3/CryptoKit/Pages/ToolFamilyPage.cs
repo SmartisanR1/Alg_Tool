@@ -9,6 +9,7 @@ namespace CryptoKit.Pages;
 /// <summary>同一算法的操作选择与工作区；操作字段不同，切换时显示对应的专用表单。</summary>
 public sealed class ToolFamilyPage : Page
 {
+    private readonly EngineClient _engine;
     private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
     private readonly ComboBox _operation = new() { MinWidth = 260 };
     private readonly StackPanel _host = new() { Spacing = 16 };
@@ -18,6 +19,7 @@ public sealed class ToolFamilyPage : Page
     public ToolFamilyPage(ToolFamily family, EngineClient engine,
         Action<ToolSpec, IReadOnlyDictionary<string, string>>? sendTo, string? initialMethod = null)
     {
+        _engine = engine;
         _sendTo = sendTo;
         _tools = family.Tools;
 
