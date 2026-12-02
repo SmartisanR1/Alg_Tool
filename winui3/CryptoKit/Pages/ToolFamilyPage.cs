@@ -45,8 +45,8 @@ public sealed class ToolFamilyPage : Page
             row.Children.Add(Ui.Title("操作", 14));
             for (var i = 0; i < _tools.Length; i++)
             {
-                var index = i;
-                var button = Ui.Button(_tools[i].Title, (_, __) => Show(_tools[index]), accent: i == 0);
+                var operationIndex = i;
+                var button = Ui.Button(_tools[i].Title, (_, __) => Show(_tools[operationIndex]), accent: i == 0);
                 button.MinWidth = 0;
                 _operationBar.Children.Add(button);
             }
