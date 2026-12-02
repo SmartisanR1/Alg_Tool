@@ -14,6 +14,7 @@ public sealed class ToolFamilyPage : Page
     private readonly StackPanel _operationBar = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private readonly StackPanel _host = new() { Spacing = 8 };
     private readonly Dictionary<string, ToolView> _views = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Button> _operationButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly ToolSpec[] _tools;
     private readonly ToolSpec? _pairedOperation;
     private ToolView? _pairedView;
@@ -47,6 +48,7 @@ public sealed class ToolFamilyPage : Page
                 var button = Ui.Button(buttonTitle, (_, __) => Show(_tools[operationIndex]), accent: i == 0);
                 button.MinWidth = 0;
                 _operationBar.Children.Add(button);
+                _operationButtons[_tools[i].Method] = button;
             }
             row.Children.Add(_operationBar);
             intro.Children.Add(row);
@@ -92,5 +94,13 @@ public sealed class ToolFamilyPage : Page
         foreach (var child in _host.Children.Skip(1).ToArray()) _host.Children.Remove(child);
         _host.Children.Add(view);
         _currentView = view;
+        foreach (var (method, button) in _operationButtons)
+        {
+            var active = method.Equals(spec.Method, StringComparison.OrdinalIgnoreCase);
+            button.Background = active ? Ui.ThemeBrush("AccentFillColorDefaultBrush") : Ui.ThemeBrush("SubtleFillColorSecondaryBrush", "CardBackgroundFillColorDefaultBrush");
+            button.Foreground = active ? Ui.ThemeBrush("TextOnAccentFillColorPrimaryBrush") : Ui.ThemeBrush("TextFillColorPrimaryBrush");
+            button.BorderBrush = active ? Ui.ThemeBrush("AccentFillColorDefaultBrush") : Ui.ThemeBrush("CardStrokeColorDefaultBrush");
+            button.BorderThickness = new Thickness(1);
+        }
     }
 }

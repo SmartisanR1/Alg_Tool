@@ -42,6 +42,8 @@ public sealed class FieldSpec
     public bool Save { get; init; }
     /// <summary>下拉框的值是否为整数（引擎字段为 int 时必须置 true）。</summary>
     public bool Numeric { get; init; }
+    /// <summary>短字段并排放置，适用于模式、密钥长度和 IV 等参数。</summary>
+    public bool Compact { get; init; }
 
     // ── 排版与显隐（由 In / ShowWhen 链式设置）────────────────────────
     /// <summary>表单分组名，为空则该字段不分组。</summary>
@@ -57,6 +59,14 @@ public sealed class FieldSpec
         Section = section;
         return this;
     }
+
+    public FieldSpec AsCompact() => new()
+    {
+        Name = Name, Label = Label, Kind = Kind, Default = Default, Options = Options,
+        Hint = Hint, Rows = Rows, TextDefault = TextDefault, HexOnly = HexOnly,
+        Save = Save, Numeric = Numeric, Compact = true, Section = Section,
+        ShowWhenField = ShowWhenField, ShowWhenValues = ShowWhenValues,
+    };
 
     /// <summary>
     /// 条件显示：只有 <paramref name="field"/> 取到指定值之一时才出现。

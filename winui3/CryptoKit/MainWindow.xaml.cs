@@ -9,9 +9,7 @@ using CryptoKit.Controls;
 using CryptoKit.Pages;
 using CryptoKit.Services;
 using Windows.Graphics;
-using Windows.UI;
 using Windows.System;
-using Microsoft.UI;
 using System.Runtime.InteropServices;
 
 namespace CryptoKit;
@@ -27,22 +25,15 @@ public sealed partial class MainWindow : Window
     private readonly EngineClient _engine;
     private readonly AppSettings _settings;
     private readonly Dictionary<string, object> _pages = new();
-    private ElementTheme _theme;
     private bool _navigating;
 
     public MainWindow(EngineClient engine, AppSettings settings)
     {
         _engine = engine;
         _settings = settings;
-        _theme = settings.Theme;
-
         InitializeComponent();
 
         Title = "CryptoKit";
-
-        // 应用初始主题到窗口根元素
-        ThemeService.Apply(_theme, Content as FrameworkElement);
-        UpdateThemeButton();
 
         // Mica 后层：WinUI3 原生，自动跟随系统主题采样桌面壁纸。
         // 根容器不再铺不透明背景，让 Mica 覆盖整窗（与 Windows 11 设置一致）；
@@ -168,7 +159,7 @@ public sealed partial class MainWindow : Window
             => new ToolGroupPage(group, ToolFamilies.ByGroup(group.Tag), OpenToolFamily),
         _ when tag.StartsWith("family:", StringComparison.Ordinal) && ToolFamilies.Find(tag[7..]) is { } family
             => new ToolFamilyPage(family, _engine, SendTo),
-        "settings" => new SettingsPage(_engine, _settings, CycleTheme),
+        "settings" => new SettingsPage(_engine, _settings),
         _ when tag.StartsWith("tool:", StringComparison.Ordinal) && ToolCatalog.Find(tag[5..]) is { } spec
             => new ToolWorkspacePage(spec, _engine, SendTo),
         _ => new PlaceholderPage(TitleFor(tag)),
@@ -197,8 +188,11 @@ public sealed partial class MainWindow : Window
 
                 foreach (var child in top.MenuItems.OfType<NavigationViewItem>())
                 {
-                    if ((child.Tag as string) != tag) continue;
-                    // 选中子项时展开父分组，否则用户看不到当前选中项
+                    var selected = string.Equals(child.Tag as string, tag, StringComparison.Ordinal)
+                        || (tag.StartsWith("family:", StringComparison.Ordinal)
+                            && ToolFamilies.Find(tag[7..])?.Tools.Any(t => $"tool:{t.Method}" == child.Tag as string) == true);
+                    child.IsSelected = selected;
+                    if (!selected) continue;
                     top.IsExpanded = true;
                     NavView.SelectedItem = child;
                     return;
@@ -242,49 +236,7 @@ public sealed partial class MainWindow : Window
         root.KeyboardAccelerators.Add(copy);
     }
 
-    // ── 主题 / 引擎事件 ──────────────────────────────────────────────
-
-    private void OnThemeClick(object sender, RoutedEventArgs e) => CycleTheme();
-
-    private void CycleTheme()
-    {
-        _theme = ThemeService.Cycle(_theme);
-        _settings.Theme = _theme;
-        ThemeService.Apply(_theme, Content as FrameworkElement);
-        UpdateThemeButton();
-        _settings.Save();
-    }
-
-    private void UpdateThemeButton()
-    {
-        var nextLabel = _theme == ElementTheme.Dark ? "切换到浅色" : "切换到深色";
-        ThemeLabel.Text = nextLabel;
-        ToolTipService.SetToolTip(ThemeButton, nextLabel + "主题");
-        try
-        {
-            // 使用原生标题栏和系统 caption buttons；只从当前 Fluent 主题取色，
-            // 让最小化、最大化、关闭按钮随应用明暗切换并保持原生窗口行为。
-            var bar = AppWindow.TitleBar;
-            bar.BackgroundColor = ThemeColor("SolidBackgroundFillColorBaseBrush", Colors.Transparent);
-            bar.ButtonBackgroundColor = Colors.Transparent;
-            bar.ButtonForegroundColor = ThemeColor("TextFillColorPrimaryBrush", Colors.Black);
-            bar.ButtonHoverBackgroundColor = ThemeColor("SubtleFillColorSecondaryBrush", Colors.Transparent);
-            bar.ButtonPressedBackgroundColor = ThemeColor("SubtleFillColorTertiaryBrush", Colors.Transparent);
-            bar.ButtonInactiveBackgroundColor = Colors.Transparent;
-            bar.ButtonInactiveForegroundColor = ThemeColor("TextFillColorSecondaryBrush", Colors.Gray);
-        }
-        catch { /* 系统不支持自定义 caption 色时使用 Windows 默认样式 */ }
-    }
-
-    private static Color ThemeColor(string key, Color fallback)
-    {
-        try
-        {
-            if (Application.Current.Resources[key] is SolidColorBrush brush) return brush.Color;
-        }
-        catch { }
-        return fallback;
-    }
+    // ── 引擎事件 ─────────────────────────────────────────────────────
 
     private async void OnEngineCrashed(object? sender, string message)
     {

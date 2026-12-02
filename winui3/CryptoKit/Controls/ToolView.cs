@@ -37,6 +37,7 @@ public sealed class ToolView : StackPanel
     private readonly StackPanel _fieldsHost = new() { Spacing = 8 };
 
     private readonly Button _runButton;
+    private Grid? _compactFieldsGrid;
     private readonly ProgressRing _progress;
     private readonly InfoBar _status;
     private readonly ResultPanel _results;
@@ -101,6 +102,29 @@ public sealed class ToolView : StackPanel
         KeyboardAccelerators.Add(accelerator);
     }
 
+    private void UpdateCompactFieldLayout(double width)
+    {
+        if (_compactFieldsGrid is null) return;
+        var visible = _fields.Where(f => f.Spec.Compact && IsVisible(f.Spec)).ToArray();
+        foreach (var child in _compactFieldsGrid.Children)
+            child.Visibility = Visibility.Collapsed;
+        var columns = width < 440 ? 1 : 2;
+        while (_compactFieldsGrid.ColumnDefinitions.Count < columns)
+            _compactFieldsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        while (_compactFieldsGrid.ColumnDefinitions.Count > columns)
+            _compactFieldsGrid.ColumnDefinitions.RemoveAt(_compactFieldsGrid.ColumnDefinitions.Count - 1);
+        for (var i = 0; i < visible.Length; i++)
+        {
+            var row = (FrameworkElement)_compactFieldsGrid.Children[_fields.Where(f => f.Spec.Compact).ToList().IndexOf(visible[i])];
+            row.Visibility = Visibility.Visible;
+            Grid.SetColumn(row, i % columns);
+            Grid.SetRow(row, i / columns);
+        }
+        _compactFieldsGrid.RowDefinitions.Clear();
+        for (var i = 0; i < (visible.Length + columns - 1) / columns; i++)
+            _compactFieldsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+    }
+
     /// <summary>Use compact single column on narrow windows and a balanced input/result split on wide windows.</summary>
     private FrameworkElement BuildWorkspace()
     {
@@ -128,6 +152,7 @@ public sealed class ToolView : StackPanel
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        UpdateCompactFieldLayout(e.NewSize.Width * 0.5);
         if (Children.Count < 2 || Children[1] is not Grid grid || grid.Tag is not WorkspaceComplexity complexity || grid.Children.Count < 2 || grid.Children[1] is not FrameworkElement result) return;
         var required = complexity switch
         {
@@ -190,7 +215,6 @@ public sealed class ToolView : StackPanel
 
     private FrameworkElement BuildForm()
     {
-        // One focused surface for inputs, with section labels creating hierarchy inside.
         var body = new StackPanel { Spacing = 8 };
 
         if (_fields.Count == 0)
@@ -199,8 +223,24 @@ public sealed class ToolView : StackPanel
         }
         else
         {
-            foreach (var group in _fields.GroupBy(f => f.Spec.Section))
+            var compactFields = _fields.Where(f => f.Spec.Compact).ToArray();
+            if (compactFields.Length > 0)
             {
+                var compactGrid = new Grid { ColumnSpacing = 8, RowSpacing = 4 };
+                for (var i = 0; i < compactFields.Length; i++)
+                {
+                    var row = BuildRow(compactFields[i]);
+                    compactGrid.Children.Add(row);
+                }
+                _compactFieldsGrid = compactGrid;
+                UpdateCompactFieldLayout(500);
+                body.Children.Add(compactGrid);
+            }
+
+            var sectionGroups = _fields.Where(f => !f.Spec.Compact).GroupBy(f => f.Spec.Section);
+            foreach (var group in sectionGroups)
+            {
+                var remaining = group.ToArray();
                 var block = new FieldGroup { Title = group.Key };
                 if (!string.IsNullOrEmpty(group.Key))
                 {
@@ -208,7 +248,7 @@ public sealed class ToolView : StackPanel
                     _fieldsHost.Children.Add(block.Header);
                 }
 
-                foreach (var field in group)
+                foreach (var field in remaining)
                 {
                     var row = BuildRow(field);
                     block.Items.Add((field.Spec, row));
@@ -288,6 +328,8 @@ public sealed class ToolView : StackPanel
                 group.Header.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
             group.Rows.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
         }
+        var compactWidth = _compactFieldsGrid?.ActualWidth ?? 0;
+        UpdateCompactFieldLayout(compactWidth > 0 ? compactWidth : 500);
     }
 
     private FrameworkElement BuildRow(FormField field)
@@ -296,6 +338,24 @@ public sealed class ToolView : StackPanel
         var label = spec.HexOnly && spec.Name.Equals("data", StringComparison.OrdinalIgnoreCase)
             ? "数据（Hex）" : spec.Label;
         var control = field.Build();
+        if (spec.Compact)
+        {
+            control.MinWidth = 0;
+            control.HorizontalAlignment = HorizontalAlignment.Stretch;
+            return new Border
+            {
+                Child = new StackPanel
+                {
+                    Spacing = 4,
+                    Children =
+                    {
+                        new TextBlock { Text = label, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis },
+                        control,
+                    },
+                },
+                Padding = new Thickness(4, 2, 4, 2),
+            };
+        }
         var wide = spec.Kind is FieldKind.Multiline or FieldKind.Hex
             or FieldKind.File or FieldKind.SaveFile or FieldKind.StringList;
 

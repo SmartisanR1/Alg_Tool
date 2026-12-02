@@ -16,7 +16,6 @@ public sealed class SettingsPage : Page
 {
     private readonly EngineClient _engine;
     private readonly AppSettings _settings;
-    private readonly Action _cycleTheme;
 
     private readonly TextBlock _engineState;
     private readonly TextBlock _engineDetail;
@@ -24,11 +23,10 @@ public sealed class SettingsPage : Page
     private readonly ListView _logList = new();
     private readonly InfoBar _notice;
 
-    public SettingsPage(EngineClient engine, AppSettings settings, Action cycleTheme)
+    public SettingsPage(EngineClient engine, AppSettings settings)
     {
         _engine = engine;
         _settings = settings;
-        _cycleTheme = cycleTheme;
 
         _engineState = Ui.Text("检测中…", 14);
         _engineDetail = Ui.Hint("");
@@ -117,11 +115,8 @@ public sealed class SettingsPage : Page
         return Ui.Card(sp);
     }
 
-    private FrameworkElement BuildAppearanceRow()
-    {
-        var button = Ui.Button("切换主题", (_, __) => _cycleTheme());
-        return Ui.SettingRow("主题", "浅色与深色两种外观，可用左侧“切换外观”按钮快速切换。", button);
-    }
+    private static FrameworkElement BuildAppearanceRow()
+        => Ui.SettingRow("主题", "跟随 Windows 系统的浅色或深色外观。", new Border { Width = 1, Height = 1, Opacity = 0 });
 
     private FrameworkElement BuildSecurityCard()
     {

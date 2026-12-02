@@ -134,8 +134,12 @@ public sealed class FormField
             || Spec.Name.Contains("priv", StringComparison.OrdinalIgnoreCase)
             || Spec.Name.Contains("pub", StringComparison.OrdinalIgnoreCase);
         var compactKey = keyField && (Spec.Label.Contains("字节") || Spec.Label.Contains("bit", StringComparison.OrdinalIgnoreCase));
-        var rows = compactKey ? 1 : keyField ? 2 : Math.Min(Spec.HexOnly ? 3 : Spec.Rows, 3);
-        _text = Ui.Box(Spec.Default, multiline: true, rows: rows, mono: true);
+        var compactToken = Spec.Compact || Spec.Name.Equals("iv", StringComparison.OrdinalIgnoreCase)
+            || Spec.Name.Equals("nonce", StringComparison.OrdinalIgnoreCase)
+            || compactKey;
+        var rows = compactToken ? 1 : Spec.Name.Equals("data", StringComparison.OrdinalIgnoreCase)
+            ? Math.Clamp(Spec.Rows, 2, 3) : Math.Clamp(Spec.Rows, 1, 2);
+        _text = Ui.Box(Spec.Default, multiline: !compactToken, rows: rows, mono: true);
         _text.TextChanged += OnTextChanged;
         sp.Children.Add(_text);
 

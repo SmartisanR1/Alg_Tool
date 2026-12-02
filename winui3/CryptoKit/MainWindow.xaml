@@ -20,15 +20,8 @@
             SelectionChanged="OnNavSelectionChanged">
 
             <NavigationView.PaneHeader>
-                <StackPanel Margin="12,12,12,10" Spacing="8">
+                <StackPanel Margin="12,12,12,10">
                     <TextBlock Text="CryptoKit" FontSize="14" FontWeight="SemiBold" Margin="4,0,0,0"/>
-                    <Button x:Name="ThemeButton" Click="OnThemeClick" HorizontalAlignment="Stretch"
-                            ToolTipService.ToolTip="切换浅色 / 深色主题">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE706;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
-                            <TextBlock x:Name="ThemeLabel" Text="切换到深色"/>
-                        </StackPanel>
-                    </Button>
                 </StackPanel>
             </NavigationView.PaneHeader>
             <Frame x:Name="ContentFrame"/>
