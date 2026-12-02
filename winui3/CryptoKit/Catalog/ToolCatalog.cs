@@ -156,7 +156,6 @@ public static class ToolCatalog
             F.Hex("key", "密钥（Hex，32 字节）"),
             F.Hex("nonce", "Nonce（Hex，12 或 24 字节）"),
             F.Hex("aad", "AAD（Hex）").ShowWhen("type", "ChaCha20-Poly1305", "XChaCha20-Poly1305"),
-            F.Hex("tag", "认证标签（Hex）").ShowWhen("type", "ChaCha20-Poly1305", "XChaCha20-Poly1305"),
             F.Hex("data", "密文（Hex）", rows: 5)),
         O("RC4Encrypt", "RC4 加密", "symmetric", "RC4 流密码（仅用于兼容旧系统）。",
             F.Hex("key", "密钥（Hex）"),

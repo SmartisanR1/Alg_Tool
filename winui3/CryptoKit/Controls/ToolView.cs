@@ -28,6 +28,8 @@ public sealed class ToolView : StackPanel
     }
 
     private readonly ToolSpec _spec;
+    private readonly ToolSpec? _pairedSpec;
+    private bool _pairedOperation;
     private readonly EngineClient _engine;
     private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
     private readonly List<FormField> _fields = new();
@@ -45,9 +47,16 @@ public sealed class ToolView : StackPanel
 
     public ToolSpec Spec => _spec;
 
-    public ToolView(ToolSpec spec, EngineClient engine, Action<ToolSpec, IReadOnlyDictionary<string, string>>? sendTo = null)
+    public void SelectPairedOperation(string method)
+    {
+        if (_pairedSpec is not null)
+            _pairedOperation = _pairedSpec.Method.Equals(method, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public ToolView(ToolSpec spec, EngineClient engine, Action<ToolSpec, IReadOnlyDictionary<string, string>>? sendTo = null, ToolSpec? pairedSpec = null)
     {
         _spec = spec;
+        _pairedSpec = pairedSpec;
         _engine = engine;
         _sendTo = sendTo;
 
@@ -220,7 +229,18 @@ public sealed class ToolView : StackPanel
     private FrameworkElement BuildActions()
     {
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        if (_pairedSpec is not null)
+        {
+            var pairedButton = Ui.Button("解密", async (_, __) => { _pairedOperation = true; await RunAsync(); });
+            var encryptButton = Ui.Button("加密", async (_, __) => { _pairedOperation = false; await RunAsync(); }, accent: true);
+            encryptButton.MinWidth = pairedButton.MinWidth = 96;
+            left.Children.Add(encryptButton);
+            left.Children.Add(pairedButton);
+        }
+        else
+        {
         left.Children.Add(_runButton);
+        }
         left.Children.Add(Ui.LinkButton("清空", (_, __) => Reset()));
         left.Children.Add(_progress);
 
@@ -273,6 +293,8 @@ public sealed class ToolView : StackPanel
     private FrameworkElement BuildRow(FormField field)
     {
         var spec = field.Spec;
+        var label = _pairedSpec is not null && spec.Name.Equals("data", StringComparison.OrdinalIgnoreCase)
+            ? "输入数据（文本 / Hex）" : spec.Label;
         var control = field.Build();
         var wide = spec.Kind is FieldKind.Multiline or FieldKind.Hex
             or FieldKind.File or FieldKind.SaveFile or FieldKind.StringList;
@@ -282,7 +304,7 @@ public sealed class ToolView : StackPanel
             var stack = new StackPanel { Spacing = 6 };
             stack.Children.Add(new TextBlock
             {
-                Text = spec.Label,
+                Text = label,
                 FontSize = 14,
                 TextWrapping = TextWrapping.Wrap,
             });
@@ -295,7 +317,7 @@ public sealed class ToolView : StackPanel
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock
         {
-            Text = spec.Label,
+            Text = label,
             FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
         });
@@ -396,7 +418,8 @@ public sealed class ToolView : StackPanel
         {
             var args = BuildArgs();
             var seconds = _spec.TimeoutSeconds > 0 ? _spec.TimeoutSeconds : 60;
-            var element = await _engine.CallRawAsync(_spec.Method, TimeSpan.FromSeconds(seconds), args);
+            var method = _pairedOperation ? _pairedSpec?.Method ?? _spec.Method : _spec.Method;
+            var element = await _engine.CallRawAsync(method, TimeSpan.FromSeconds(seconds), args);
 
             _lastPrimary = ExtractPrimary(element, _spec.ResultFields, out var fields);
             _lastResultFields.Clear();

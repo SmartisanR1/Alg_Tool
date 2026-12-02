@@ -123,6 +123,9 @@ public sealed class ToolSpec
     /// </summary>
     public string[]? ResultFields { get; set; }
 
+    /// <summary>配对操作的引擎方法名；用于同一表单上的加密/解密按钮。</summary>
+    public string? PairedMethod { get; set; }
+
     /// <summary>用于全局搜索匹配。</summary>
     public string SearchText => $"{Title} {Method} {Description}";
 

@@ -9,6 +9,7 @@ using CryptoKit.Controls;
 using CryptoKit.Pages;
 using CryptoKit.Services;
 using Windows.Graphics;
+using Windows.UI;
 using Windows.System;
 using System.Runtime.InteropServices;
 
@@ -310,6 +311,29 @@ public sealed partial class MainWindow : Window
             _ => "深色模式（点击切换）",
         };
         ToolTipService.SetToolTip(ThemeButton, label);
+
+        // 自绘标题栏时，系统最小化/最大化/关闭按钮不会自动读取 XAML 主题画刷，
+        // 显式同步前景色与悬停色，避免浅色内容配深色按钮或反之。
+        try
+        {
+            var titleBar = AppWindow.TitleBar;
+            titleBar.ButtonForegroundColor = ThemeColor("TextFillColorPrimaryBrush", Color.FromArgb(255, 32, 32, 32));
+            titleBar.ButtonHoverBackgroundColor = ThemeColor("SubtleFillColorSecondaryBrush", Color.FromArgb(32, 0, 0, 0));
+            titleBar.ButtonPressedBackgroundColor = ThemeColor("SubtleFillColorTertiaryBrush", Color.FromArgb(48, 0, 0, 0));
+            titleBar.ButtonInactiveBackgroundColor = Color.FromArgb(0, 0, 0, 0);
+            titleBar.ButtonInactiveForegroundColor = ThemeColor("TextFillColorSecondaryBrush", Color.FromArgb(255, 96, 96, 96));
+        }
+        catch { /* 标题栏颜色同步失败时保留系统默认配色 */ }
+    }
+
+    private static Color ThemeColor(string key, Color fallback)
+    {
+        try
+        {
+            if (Application.Current.Resources[key] is SolidColorBrush brush) return brush.Color;
+        }
+        catch { }
+        return fallback;
     }
 
     private async void OnEngineCrashed(object? sender, string message)
