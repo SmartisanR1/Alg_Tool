@@ -9,7 +9,6 @@ using CryptoKit.Pages;
 using CryptoKit.Services;
 using Windows.Graphics;
 using Windows.System;
-using Windows.UI;
 using System.Runtime.InteropServices;
 
 namespace CryptoKit;
@@ -45,12 +44,13 @@ public sealed partial class MainWindow : Window
         try
         {
             var titleBar = AppWindow.TitleBar;
-            titleBar.IconShowOptions = TitleBarIconShowOptions.ShowIconAndSystemMenu;
+            titleBar.IconShowOptions = IconShowOptions.ShowIconAndSystemMenu;
             AppWindow.SetIcon("Assets/appicon.ico");
             ExtendsContentIntoTitleBar = false;
-            titleBar.BackgroundColor = Colors.White;
-            titleBar.ButtonBackgroundColor = Colors.White;
-            titleBar.ButtonInactiveBackgroundColor = Colors.White;
+            var white = Windows.UI.Color.FromArgb(255, 255, 255, 255);
+            titleBar.BackgroundColor = white;
+            titleBar.ButtonBackgroundColor = white;
+            titleBar.ButtonInactiveBackgroundColor = white;
         }
         catch { /* packaged icon may be unavailable during development */ }
 
