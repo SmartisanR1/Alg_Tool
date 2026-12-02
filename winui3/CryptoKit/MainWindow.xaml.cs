@@ -11,6 +11,7 @@ using CryptoKit.Services;
 using Windows.Graphics;
 using Windows.UI;
 using Windows.System;
+using Microsoft.UI;
 using System.Runtime.InteropServices;
 
 namespace CryptoKit;
