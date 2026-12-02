@@ -32,9 +32,8 @@ public sealed partial class MainWindow : Window
         _settings = settings;
         InitializeComponent();
 
-        // CryptoKit uses a fixed light surface so the workspace remains white regardless of OS theme.
-        RootGrid.RequestedTheme = ElementTheme.Light;
-        NavView.RequestedTheme = ElementTheme.Light;
+        // Apply the user's saved theme to the whole navigation tree.
+        ThemeService.Apply(_settings.Theme, RootGrid);
 
         Title = "CryptoKit";
 
@@ -47,10 +46,6 @@ public sealed partial class MainWindow : Window
             titleBar.IconShowOptions = IconShowOptions.ShowIconAndSystemMenu;
             AppWindow.SetIcon("Assets/appicon.ico");
             ExtendsContentIntoTitleBar = false;
-            var white = Windows.UI.Color.FromArgb(255, 255, 255, 255);
-            titleBar.BackgroundColor = white;
-            titleBar.ButtonBackgroundColor = white;
-            titleBar.ButtonInactiveBackgroundColor = white;
         }
         catch { /* packaged icon may be unavailable during development */ }
 
@@ -157,7 +152,7 @@ public sealed partial class MainWindow : Window
             => new ToolGroupPage(group, ToolFamilies.ByGroup(group.Tag), OpenToolFamily),
         _ when tag.StartsWith("family:", StringComparison.Ordinal) && ToolFamilies.Find(tag[7..]) is { } family
             => new ToolFamilyPage(family, _engine, SendTo),
-        "settings" => new SettingsPage(_engine, _settings),
+        "settings" => new SettingsPage(_engine, _settings, theme => ThemeService.Apply(theme, RootGrid)),
         _ when tag.StartsWith("tool:", StringComparison.Ordinal) && ToolCatalog.Find(tag[5..]) is { } spec
             => new ToolWorkspacePage(spec, _engine, SendTo),
         _ => new PlaceholderPage(TitleFor(tag)),

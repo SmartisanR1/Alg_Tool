@@ -12,7 +12,7 @@ public sealed class AppSettings
 {
     private const string FileName = "settings.json";
 
-    public ElementTheme Theme { get; set; } = ElementTheme.Light;
+    public ElementTheme Theme { get; set; } = ElementTheme.Default;
     public double WindowWidth { get; set; } = 1120;
     public double WindowHeight { get; set; } = 760;
 
@@ -37,7 +37,7 @@ public sealed class AppSettings
             var json = File.ReadAllText(_path);
             var data = JsonSerializer.Deserialize<AppSettings>(json);
             if (data is null) return;
-            Theme = data.Theme == ElementTheme.Default ? ElementTheme.Light : data.Theme;
+            Theme = Enum.IsDefined(data.Theme) ? data.Theme : ElementTheme.Default;
             // 迁移旧版默认窗口，避免已有 settings.json 继续以大窗口启动。
             WindowWidth = data.WindowWidth <= 0 || data.WindowWidth == 1320 ? 1120 : data.WindowWidth;
             WindowHeight = data.WindowHeight <= 0 || data.WindowHeight == 840 ? 760 : data.WindowHeight;
