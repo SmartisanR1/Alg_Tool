@@ -1,4 +1,3 @@
-using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -10,6 +9,7 @@ using CryptoKit.Pages;
 using CryptoKit.Services;
 using Windows.Graphics;
 using Windows.System;
+using Windows.UI;
 using System.Runtime.InteropServices;
 
 namespace CryptoKit;
@@ -33,28 +33,26 @@ public sealed partial class MainWindow : Window
         _settings = settings;
         InitializeComponent();
 
+        // CryptoKit uses a fixed light surface so the workspace remains white regardless of OS theme.
+        RootGrid.RequestedTheme = ElementTheme.Light;
+        NavView.RequestedTheme = ElementTheme.Light;
+
         Title = "CryptoKit";
 
-        // Mica 后层：WinUI3 原生，自动跟随系统主题采样桌面壁纸。
-        // 根容器不再铺不透明背景，让 Mica 覆盖整窗（与 Windows 11 设置一致）；
-        // 个别环境（远程桌面/精简显卡/不支持合成器）拿不到 Mica 时补一层纯色底，
-        // 保证卡片与文字始终有足够对比度。
-        var micaReady = false;
+        RootGrid.Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorBaseBrush"];
+
+        // Keep the standard WinUI 3 title bar and expose the packaged app icon in the caption.
         try
         {
-            SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
-            micaReady = MicaController.IsSupported();
+            var titleBar = AppWindow.TitleBar;
+            titleBar.IconShowOptions = TitleBarIconShowOptions.ShowIconAndSystemMenu;
+            AppWindow.SetIcon("Assets/appicon.ico");
+            ExtendsContentIntoTitleBar = false;
+            titleBar.BackgroundColor = Colors.White;
+            titleBar.ButtonBackgroundColor = Colors.White;
+            titleBar.ButtonInactiveBackgroundColor = Colors.White;
         }
-        catch { /* 忽略：降级为纯色背景 */ }
-
-        if (!micaReady)
-        {
-            try
-            {
-                RootGrid.Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorBaseBrush"];
-            }
-            catch { /* 资源缺失时保持透明 */ }
-        }
+        catch { /* packaged icon may be unavailable during development */ }
 
         // 恢复窗口：保存过最大化状态才最大化；首次启动以适中窗口呈现工作区。
         // 尺寸按当前显示器工作区比例钳制，避免小屏或高 DPI 下窗口被裁切。

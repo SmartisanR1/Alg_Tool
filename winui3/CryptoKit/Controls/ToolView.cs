@@ -45,6 +45,7 @@ public sealed class ToolView : StackPanel
     private string _lastPrimary = "";
     private readonly Dictionary<string, string> _lastResultFields = new(StringComparer.OrdinalIgnoreCase);
     private bool _busy;
+    private bool UseCompactSymmetricLayout => _spec.Group is "symmetric" or "finance";
 
     public ToolSpec Spec => _spec;
 
@@ -108,7 +109,7 @@ public sealed class ToolView : StackPanel
         var visible = _fields.Where(f => f.Spec.Compact && IsVisible(f.Spec)).ToArray();
         foreach (var child in _compactFieldsGrid.Children)
             child.Visibility = Visibility.Collapsed;
-        var columns = width < 440 ? 1 : 2;
+        var columns = !UseCompactSymmetricLayout || width < 600 ? 1 : 2;
         while (_compactFieldsGrid.ColumnDefinitions.Count < columns)
             _compactFieldsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         while (_compactFieldsGrid.ColumnDefinitions.Count > columns)
@@ -152,7 +153,7 @@ public sealed class ToolView : StackPanel
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        UpdateCompactFieldLayout(e.NewSize.Width * 0.5);
+        UpdateCompactFieldLayout(e.NewSize.Width * (UseCompactSymmetricLayout ? 0.5 : 1));
         if (Children.Count < 2 || Children[1] is not Grid grid || grid.Tag is not WorkspaceComplexity complexity || grid.Children.Count < 2 || grid.Children[1] is not FrameworkElement result) return;
         var required = complexity switch
         {
@@ -226,14 +227,18 @@ public sealed class ToolView : StackPanel
             var compactFields = _fields.Where(f => f.Spec.Compact).ToArray();
             if (compactFields.Length > 0)
             {
-                var compactGrid = new Grid { ColumnSpacing = 8, RowSpacing = 4 };
+                var compactGrid = new Grid
+                {
+                    ColumnSpacing = UseCompactSymmetricLayout ? 8 : 12,
+                    RowSpacing = UseCompactSymmetricLayout ? 4 : 10,
+                };
                 for (var i = 0; i < compactFields.Length; i++)
                 {
                     var row = BuildRow(compactFields[i]);
                     compactGrid.Children.Add(row);
                 }
                 _compactFieldsGrid = compactGrid;
-                UpdateCompactFieldLayout(500);
+                UpdateCompactFieldLayout(UseCompactSymmetricLayout ? 500 : 1000);
                 body.Children.Add(compactGrid);
             }
 
@@ -329,7 +334,7 @@ public sealed class ToolView : StackPanel
             group.Rows.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
         }
         var compactWidth = _compactFieldsGrid?.ActualWidth ?? 0;
-        UpdateCompactFieldLayout(compactWidth > 0 ? compactWidth : 500);
+        UpdateCompactFieldLayout(compactWidth > 0 ? compactWidth : UseCompactSymmetricLayout ? 500 : 1000);
     }
 
     private FrameworkElement BuildRow(FormField field)
@@ -353,7 +358,7 @@ public sealed class ToolView : StackPanel
                         control,
                     },
                 },
-                Padding = new Thickness(4, 2, 4, 2),
+                Padding = UseCompactSymmetricLayout ? new Thickness(4, 2, 4, 2) : new Thickness(8, 7, 8, 7),
             };
         }
         var wide = spec.Kind is FieldKind.Multiline or FieldKind.Hex
@@ -371,7 +376,7 @@ public sealed class ToolView : StackPanel
             if (!string.IsNullOrEmpty(spec.Hint))
                 stack.Children.Add(Ui.Hint(spec.Hint));
             stack.Children.Add(control);
-            return new Border { Child = stack, Padding = new Thickness(8, 5, 8, 5) };
+            return new Border { Child = stack, Padding = UseCompactSymmetricLayout ? new Thickness(8, 5, 8, 5) : new Thickness(12, 10, 12, 10) };
         }
 
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
@@ -406,7 +411,7 @@ public sealed class ToolView : StackPanel
         control.SetValue(Grid.ColumnProperty, 1);
         grid.Children.Add(control);
 
-        return new Border { Child = grid, Padding = new Thickness(8, 5, 8, 5) };
+        return new Border { Child = grid, Padding = UseCompactSymmetricLayout ? new Thickness(8, 5, 8, 5) : new Thickness(12, 10, 12, 10) };
     }
 
     // ── 结果区 ────────────────────────────────────────────────────────

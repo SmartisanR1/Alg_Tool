@@ -67,7 +67,6 @@ public sealed class SettingsPage : Page
 
         root.Children.Add(BuildGroup("运行状态", BuildEngineCard()));
         root.Children.Add(BuildGroup("调用日志", BuildLogCard()));
-        root.Children.Add(BuildGroup("外观", BuildAppearanceRow()));
         root.Children.Add(BuildGroup("安全说明", BuildSecurityCard()));
         root.Children.Add(BuildGroup("相关文件", BuildFilesRow()));
         root.Children.Add(_notice);
@@ -114,9 +113,6 @@ public sealed class SettingsPage : Page
             Ui.LinkButton("导出 TXT", OnExportLog)));
         return Ui.Card(sp);
     }
-
-    private static FrameworkElement BuildAppearanceRow()
-        => Ui.SettingRow("主题", "跟随 Windows 系统的浅色或深色外观。", new Border { Width = 1, Height = 1, Opacity = 0 });
 
     private FrameworkElement BuildSecurityCard()
     {
