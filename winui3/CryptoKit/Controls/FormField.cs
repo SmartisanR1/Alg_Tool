@@ -117,20 +117,24 @@ public sealed class FormField
     {
         var sp = Ui.Stack(6);
 
-        _textMode = new ToggleSwitch
+        if (!Spec.HexOnly)
         {
-            IsOn = Spec.TextDefault,
-            OnContent = "按文本输入",
-            OffContent = "按 Hex 输入",
-            MinWidth = 0,
-        };
-        _textMode.Toggled += OnTextModeToggled;
-        sp.Children.Add(_textMode);
+            _textMode = new ToggleSwitch
+            {
+                IsOn = Spec.TextDefault,
+                OnContent = "按文本输入",
+                OffContent = "按 Hex 输入",
+                MinWidth = 0,
+            };
+            _textMode.Toggled += OnTextModeToggled;
+            sp.Children.Add(_textMode);
+        }
 
         var keyField = Spec.Name.Contains("key", StringComparison.OrdinalIgnoreCase)
             || Spec.Name.Contains("priv", StringComparison.OrdinalIgnoreCase)
             || Spec.Name.Contains("pub", StringComparison.OrdinalIgnoreCase);
-        var rows = keyField ? 2 : Math.Min(Spec.Rows, 3);
+        var compactKey = keyField && (Spec.Label.Contains("字节") || Spec.Label.Contains("bit", StringComparison.OrdinalIgnoreCase));
+        var rows = compactKey ? 1 : keyField ? 2 : Math.Min(Spec.HexOnly ? 3 : Spec.Rows, 3);
         _text = Ui.Box(Spec.Default, multiline: true, rows: rows, mono: true);
         _text.TextChanged += OnTextChanged;
         sp.Children.Add(_text);

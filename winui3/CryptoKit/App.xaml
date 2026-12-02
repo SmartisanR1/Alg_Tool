@@ -28,7 +28,7 @@
             <Style x:Key="CkPageTitle" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource CkDisplayFont}" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
-                <Setter Property="FontSize" Value="26" />
+                <Setter Property="FontSize" Value="22" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
@@ -127,9 +127,9 @@
 
             <!-- 页头图标徽章（Windows 设置模块页的做法） -->
             <Style x:Key="CkBadge" TargetType="Border">
-                <Setter Property="Width" Value="42" />
-                <Setter Property="Height" Value="42" />
-                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
                 <Setter Property="VerticalAlignment" Value="Top" />
             </Style>

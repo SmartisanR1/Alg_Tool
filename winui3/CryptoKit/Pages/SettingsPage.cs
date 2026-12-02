@@ -120,7 +120,7 @@ public sealed class SettingsPage : Page
     private FrameworkElement BuildAppearanceRow()
     {
         var button = Ui.Button("切换主题", (_, __) => _cycleTheme());
-        return Ui.SettingRow("主题", "跟随系统 / 浅色 / 深色；也可点标题栏右侧的主题按钮。", button);
+        return Ui.SettingRow("主题", "浅色与深色两种外观，可用左侧“切换外观”按钮快速切换。", button);
     }
 
     private FrameworkElement BuildSecurityCard()

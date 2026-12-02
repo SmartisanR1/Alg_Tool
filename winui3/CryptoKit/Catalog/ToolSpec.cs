@@ -37,6 +37,8 @@ public sealed class FieldSpec
     public int Rows { get; init; } = 4;
     /// <summary>Hex 字段默认是否以「文本」模式输入（自动 UTF-8 转 Hex）。</summary>
     public bool TextDefault { get; init; }
+    /// <summary>Hex-only input: omit the text-mode switch for cryptographic payloads.</summary>
+    public bool HexOnly { get; init; }
     public bool Save { get; init; }
     /// <summary>下拉框的值是否为整数（引擎字段为 int 时必须置 true）。</summary>
     public bool Numeric { get; init; }
@@ -73,8 +75,8 @@ public sealed class FieldSpec
     public static FieldSpec Multi(string name, string label, string def = "", int rows = 5, string hint = "")
         => new() { Name = name, Label = label, Kind = FieldKind.Multiline, Default = def, Rows = rows, Hint = hint };
 
-    public static FieldSpec Hex(string name, string label, string def = "", bool textDefault = false, int rows = 4, string hint = "")
-        => new() { Name = name, Label = label, Kind = FieldKind.Hex, Default = def, TextDefault = textDefault, Rows = rows, Hint = hint };
+    public static FieldSpec Hex(string name, string label, string def = "", bool textDefault = false, int rows = 4, string hint = "", bool hexOnly = false)
+        => new() { Name = name, Label = label, Kind = FieldKind.Hex, Default = def, TextDefault = textDefault, Rows = rows, Hint = hint, HexOnly = hexOnly };
 
     public static FieldSpec Int(string name, string label, int def = 0, string hint = "")
         => new() { Name = name, Label = label, Kind = FieldKind.Int, Default = def.ToString(), Hint = hint };

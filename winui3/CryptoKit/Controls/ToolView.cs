@@ -34,7 +34,7 @@ public sealed class ToolView : StackPanel
     private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
     private readonly List<FormField> _fields = new();
     private readonly List<FieldGroup> _groups = new();
-    private readonly StackPanel _fieldsHost = new() { Spacing = 12 };
+    private readonly StackPanel _fieldsHost = new() { Spacing = 8 };
 
     private readonly Button _runButton;
     private readonly ProgressRing _progress;
@@ -60,7 +60,7 @@ public sealed class ToolView : StackPanel
         _engine = engine;
         _sendTo = sendTo;
 
-        Spacing = 14;
+        Spacing = 10;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         SizeChanged += OnSizeChanged;
 
@@ -112,7 +112,7 @@ public sealed class ToolView : StackPanel
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var input = new StackPanel { Spacing = 14 };
+        var input = new StackPanel { Spacing = 8 };
         input.Children.Add(BuildForm());
         input.Children.Add(_status);
         grid.Children.Add(input);
@@ -131,9 +131,9 @@ public sealed class ToolView : StackPanel
         if (Children.Count < 2 || Children[1] is not Grid grid || grid.Tag is not WorkspaceComplexity complexity || grid.Children.Count < 2 || grid.Children[1] is not FrameworkElement result) return;
         var required = complexity switch
         {
-            WorkspaceComplexity.Compact => 760,
-            WorkspaceComplexity.Standard => 1000,
-            _ => 1160,
+            WorkspaceComplexity.Compact => 680,
+            WorkspaceComplexity.Standard => 820,
+            _ => 1020,
         };
         var wide = e.NewSize.Width >= required;
         if (wide)
@@ -143,7 +143,7 @@ public sealed class ToolView : StackPanel
             grid.RowDefinitions.Clear();
             Grid.SetColumn(result, 1);
             Grid.SetRow(result, 0);
-            grid.ColumnSpacing = complexity == WorkspaceComplexity.Compact ? 16 : 24;
+            grid.ColumnSpacing = complexity == WorkspaceComplexity.Compact ? 12 : 16;
         }
         else
         {
@@ -191,7 +191,7 @@ public sealed class ToolView : StackPanel
     private FrameworkElement BuildForm()
     {
         // One focused surface for inputs, with section labels creating hierarchy inside.
-        var body = new StackPanel { Spacing = 12 };
+        var body = new StackPanel { Spacing = 8 };
 
         if (_fields.Count == 0)
         {
@@ -223,7 +223,7 @@ public sealed class ToolView : StackPanel
         }
 
         body.Children.Add(BuildActions());
-        return Ui.Card(body, 16);
+        return Ui.Card(body, 12);
     }
 
     private FrameworkElement BuildActions()
@@ -293,8 +293,8 @@ public sealed class ToolView : StackPanel
     private FrameworkElement BuildRow(FormField field)
     {
         var spec = field.Spec;
-        var label = _pairedSpec is not null && spec.Name.Equals("data", StringComparison.OrdinalIgnoreCase)
-            ? "输入数据（文本 / Hex）" : spec.Label;
+        var label = spec.HexOnly && spec.Name.Equals("data", StringComparison.OrdinalIgnoreCase)
+            ? "数据（Hex）" : spec.Label;
         var control = field.Build();
         var wide = spec.Kind is FieldKind.Multiline or FieldKind.Hex
             or FieldKind.File or FieldKind.SaveFile or FieldKind.StringList;
@@ -311,7 +311,7 @@ public sealed class ToolView : StackPanel
             if (!string.IsNullOrEmpty(spec.Hint))
                 stack.Children.Add(Ui.Hint(spec.Hint));
             stack.Children.Add(control);
-            return new Border { Child = stack, Padding = new Thickness(10, 8, 10, 8) };
+            return new Border { Child = stack, Padding = new Thickness(8, 5, 8, 5) };
         }
 
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
@@ -346,7 +346,7 @@ public sealed class ToolView : StackPanel
         control.SetValue(Grid.ColumnProperty, 1);
         grid.Children.Add(control);
 
-        return new Border { Child = grid, Padding = new Thickness(10, 8, 10, 8) };
+        return new Border { Child = grid, Padding = new Thickness(8, 5, 8, 5) };
     }
 
     // ── 结果区 ────────────────────────────────────────────────────────
@@ -373,7 +373,7 @@ public sealed class ToolView : StackPanel
             body.Children.Add(flow);
         }
 
-        return Ui.Card(body, 20);
+        return Ui.Card(body, 14);
     }
 
     private Button BuildNextButton(ToolSpec target)

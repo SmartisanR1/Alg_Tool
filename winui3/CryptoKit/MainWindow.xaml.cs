@@ -64,19 +64,6 @@ public sealed partial class MainWindow : Window
             catch { /* 资源缺失时保持透明 */ }
         }
 
-        // 标题栏延伸到内容区。失败则退回系统默认标题栏，绝不因此丢掉窗口。
-        try
-        {
-            AppWindow.TitleBar.ExtendsContentIntoTitleBar = true;
-            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-            SetTitleBar(AppTitleBar);
-
-            // 为主题按钮让出右侧系统标题栏按钮（最小化/最大化/关闭）的空间
-            var rightInset = Math.Max(AppWindow.TitleBar.RightInset, 138);
-            ThemeButton.Margin = new Thickness(0, 0, rightInset + 8, 0);
-        }
-        catch { /* 忽略：退回系统默认标题栏 */ }
-
         // 恢复窗口：保存过最大化状态才最大化；首次启动以适中窗口呈现工作区。
         // 尺寸按当前显示器工作区比例钳制，避免小屏或高 DPI 下窗口被裁切。
         if (_settings.IsMaximized)
@@ -111,7 +98,6 @@ public sealed partial class MainWindow : Window
         try { BuildNavigation(); }
         finally { _navigating = false; }
 
-        WireSearch();
         WireShortcuts();
 
         // 启动后先显示分类入口，用户可从算法分组中选择具体工具。
@@ -233,48 +219,13 @@ public sealed partial class MainWindow : Window
         Navigate($"family:{family.Key}");
         if (ContentFrame.Content is ToolFamilyPage workspace)
             workspace.SelectTool(spec.Method, payload);
-        ToolSearch.Text = "";
     }
 
-    // ── 全局搜索与快捷键 ─────────────────────────────────────────────
-
-    private void WireSearch()
-    {
-        ToolSearch.TextChanged += OnSearchTextChanged;
-        ToolSearch.SuggestionChosen += OnSuggestionChosen;
-        ToolSearch.QuerySubmitted += OnQuerySubmitted;
-    }
-
-    private void OnSuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
-    {
-        if (args.SelectedItem is ToolSpec spec)
-            OpenTool(spec);
-    }
-
-    private void OnQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
-    {
-        var spec = args.ChosenSuggestion as ToolSpec;
-        if (spec is null && sender.ItemsSource is IEnumerable<ToolSpec> candidates)
-            spec = candidates.FirstOrDefault();
-        if (spec is not null)
-            OpenTool(spec);
-    }
+    // ── 快捷键 ──────────────────────────────────────────────────────
 
     private void WireShortcuts()
     {
         if (Content is not FrameworkElement root) return;
-
-        var search = new KeyboardAccelerator
-        {
-            Key = VirtualKey.K,
-            Modifiers = VirtualKeyModifiers.Control,
-        };
-        search.Invoked += (_, e) =>
-        {
-            e.Handled = true;
-            ToolSearch.Focus(FocusState.Programmatic);
-        };
-        root.KeyboardAccelerators.Add(search);
 
         var copy = new KeyboardAccelerator
         {
@@ -284,7 +235,8 @@ public sealed partial class MainWindow : Window
         copy.Invoked += (_, e) =>
         {
             e.Handled = true;
-            (ContentFrame.Content as ToolWorkspacePage)?.CopyLastResult();
+            if (ContentFrame.Content is ToolFamilyPage familyPage) familyPage.CopyLastResult();
+            else (ContentFrame.Content as ToolWorkspacePage)?.CopyLastResult();
         };
         root.KeyboardAccelerators.Add(copy);
     }
@@ -304,26 +256,23 @@ public sealed partial class MainWindow : Window
 
     private void UpdateThemeButton()
     {
-        var label = _theme switch
-        {
-            ElementTheme.Default => "跟随系统主题（点击切换）",
-            ElementTheme.Light => "浅色模式（点击切换）",
-            _ => "深色模式（点击切换）",
-        };
-        ToolTipService.SetToolTip(ThemeButton, label);
-
-        // 自绘标题栏时，系统最小化/最大化/关闭按钮不会自动读取 XAML 主题画刷，
-        // 显式同步前景色与悬停色，避免浅色内容配深色按钮或反之。
+        var nextLabel = _theme == ElementTheme.Dark ? "切换到浅色" : "切换到深色";
+        ThemeLabel.Text = nextLabel;
+        ToolTipService.SetToolTip(ThemeButton, nextLabel + "主题");
         try
         {
-            var titleBar = AppWindow.TitleBar;
-            titleBar.ButtonForegroundColor = ThemeColor("TextFillColorPrimaryBrush", Color.FromArgb(255, 32, 32, 32));
-            titleBar.ButtonHoverBackgroundColor = ThemeColor("SubtleFillColorSecondaryBrush", Color.FromArgb(32, 0, 0, 0));
-            titleBar.ButtonPressedBackgroundColor = ThemeColor("SubtleFillColorTertiaryBrush", Color.FromArgb(48, 0, 0, 0));
-            titleBar.ButtonInactiveBackgroundColor = Color.FromArgb(0, 0, 0, 0);
-            titleBar.ButtonInactiveForegroundColor = ThemeColor("TextFillColorSecondaryBrush", Color.FromArgb(255, 96, 96, 96));
+            // 使用原生标题栏和系统 caption buttons；只从当前 Fluent 主题取色，
+            // 让最小化、最大化、关闭按钮随应用明暗切换并保持原生窗口行为。
+            var bar = AppWindow.TitleBar;
+            bar.BackgroundColor = ThemeColor("SolidBackgroundFillColorBaseBrush", Colors.Transparent);
+            bar.ButtonBackgroundColor = Colors.Transparent;
+            bar.ButtonForegroundColor = ThemeColor("TextFillColorPrimaryBrush", Colors.Black);
+            bar.ButtonHoverBackgroundColor = ThemeColor("SubtleFillColorSecondaryBrush", Colors.Transparent);
+            bar.ButtonPressedBackgroundColor = ThemeColor("SubtleFillColorTertiaryBrush", Colors.Transparent);
+            bar.ButtonInactiveBackgroundColor = Colors.Transparent;
+            bar.ButtonInactiveForegroundColor = ThemeColor("TextFillColorSecondaryBrush", Colors.Gray);
         }
-        catch { /* 标题栏颜色同步失败时保留系统默认配色 */ }
+        catch { /* 系统不支持自定义 caption 色时使用 Windows 默认样式 */ }
     }
 
     private static Color ThemeColor(string key, Color fallback)
@@ -376,14 +325,6 @@ public sealed partial class MainWindow : Window
 
         // 释放引擎子进程：关闭 stdin 让引擎 EOF 退出并兜底 Kill，杜绝孤儿进程
         _engine.Dispose();
-    }
-
-    private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
-    {
-        var query = sender.Text.Trim();
-        sender.ItemsSource = query.Length == 0 ? null : ToolCatalog.All
-            .Where(t => t.SearchText.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .Take(30).ToArray();
     }
 
     private double GetWindowScale()

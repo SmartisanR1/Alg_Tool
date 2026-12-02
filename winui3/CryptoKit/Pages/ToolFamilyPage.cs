@@ -12,11 +12,12 @@ public sealed class ToolFamilyPage : Page
     private readonly EngineClient _engine;
     private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
     private readonly StackPanel _operationBar = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-    private readonly StackPanel _host = new() { Spacing = 16 };
+    private readonly StackPanel _host = new() { Spacing = 8 };
     private readonly Dictionary<string, ToolView> _views = new(StringComparer.OrdinalIgnoreCase);
     private readonly ToolSpec[] _tools;
     private readonly ToolSpec? _pairedOperation;
     private ToolView? _pairedView;
+    private ToolView? _currentView;
 
     public ToolFamilyPage(ToolFamily family, EngineClient engine,
         Action<ToolSpec, IReadOnlyDictionary<string, string>>? sendTo, string? initialMethod = null)
@@ -33,20 +34,17 @@ public sealed class ToolFamilyPage : Page
             _tools = new[] { encrypt };
         }
 
-        var intro = new StackPanel { Spacing = 8 };
-        intro.Children.Add(Ui.PageHeader(family.Title, "选择要执行的操作。密钥生成、加解密与签名操作集中在此工作区。", ToolCatalog.Group(family.Group).Glyph));
-        if (_pairedOperation is not null)
+        var intro = new StackPanel { Spacing = 6 };
+        if (_pairedOperation is null && _tools.Length > 1)
         {
-            intro.Children.Add(Ui.Hint("加密与解密共用同一组参数，使用下方按钮选择操作。"));
-        }
-        else if (_tools.Length > 1)
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(Ui.Title("操作", 14));
+            var row = new StackPanel { Spacing = 6 };
             for (var i = 0; i < _tools.Length; i++)
             {
                 var operationIndex = i;
-                var button = Ui.Button(_tools[i].Title, (_, __) => Show(_tools[operationIndex]), accent: i == 0);
+                var title = _tools[i].Title;
+                var familyPrefix = family.Title + " ";
+                var buttonTitle = title.StartsWith(familyPrefix, StringComparison.OrdinalIgnoreCase) ? title[familyPrefix.Length..] : title;
+                var button = Ui.Button(buttonTitle, (_, __) => Show(_tools[operationIndex]), accent: i == 0);
                 button.MinWidth = 0;
                 _operationBar.Children.Add(button);
             }
@@ -58,7 +56,7 @@ public sealed class ToolFamilyPage : Page
         Content = new ScrollViewer
         {
             Content = _host,
-            Padding = new Thickness(24, 20, 24, 28),
+            Padding = new Thickness(16, 12, 16, 16),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
@@ -81,6 +79,8 @@ public sealed class ToolFamilyPage : Page
         if (payload is not null && _views.TryGetValue(method, out var view)) view.ApplyResult(payload);
     }
 
+    public void CopyLastResult() => _currentView?.CopyLastResult();
+
     private void Show(ToolSpec spec)
     {
         if (!_views.TryGetValue(spec.Method, out var view))
@@ -91,5 +91,6 @@ public sealed class ToolFamilyPage : Page
         }
         foreach (var child in _host.Children.Skip(1).ToArray()) _host.Children.Remove(child);
         _host.Children.Add(view);
+        _currentView = view;
     }
 }
