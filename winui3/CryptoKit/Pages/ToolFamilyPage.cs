@@ -89,7 +89,8 @@ public sealed class ToolFamilyPage : Page
             _views[spec.Method] = view;
             if (_pairedOperation is not null) _pairedView = view;
         }
-        foreach (var child in _host.Children.Where(c => Grid.GetRow(c) == 1).ToArray()) _host.Children.Remove(child);
+        foreach (var child in _host.Children.Where(c => c is FrameworkElement element && Grid.GetRow(element) == 1).ToArray())
+            _host.Children.Remove(child);
         Grid.SetRow(view, 1);
         _host.Children.Add(view);
         _currentView = view;

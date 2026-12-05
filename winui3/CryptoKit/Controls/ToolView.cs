@@ -444,17 +444,17 @@ public sealed class ToolView : Grid
 
         if (_spec.Method.Equals("Hash", StringComparison.OrdinalIgnoreCase))
         {
-            var body = new Grid { RowSpacing = 12 };
-            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            body.Children.Add(header);
+            var hashBody = new Grid { RowSpacing = 12 };
+            hashBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            hashBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            hashBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            hashBody.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            hashBody.Children.Add(header);
             Grid.SetRow(_results, 1);
-            body.Children.Add(_results);
+            hashBody.Children.Add(_results);
             var historyHeader = Ui.SectionHeader("最近计算");
             Grid.SetRow(historyHeader, 2);
-            body.Children.Add(historyHeader);
+            hashBody.Children.Add(historyHeader);
             var historyScroll = new ScrollViewer
             {
                 Content = _hashHistoryRows,
@@ -462,14 +462,14 @@ public sealed class ToolView : Grid
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             };
             Grid.SetRow(historyScroll, 3);
-            body.Children.Add(historyScroll);
+            hashBody.Children.Add(historyScroll);
             _hashHistoryRows.Children.Add(Ui.Hint("执行摘要计算后，这里会保留最近 10 条结果。"));
-            return Ui.Card(body, 14);
+            return Ui.Card(hashBody, 14);
         }
 
-        var body = new StackPanel { Spacing = 14 };
-        body.Children.Add(header);
-        body.Children.Add(_results);
+        var resultBody = new StackPanel { Spacing = 14 };
+        resultBody.Children.Add(header);
+        resultBody.Children.Add(_results);
 
         var next = ToolFlows.For(_spec.Method);
         if (next.Count > 0 && _sendTo is not null)
@@ -477,10 +477,10 @@ public sealed class ToolView : Grid
             var flow = new StackPanel { Spacing = 8 };
             flow.Children.Add(Ui.Hint("把这份结果直接带入下一步："));
             flow.Children.Add(Ui.ButtonRow(next.Select(BuildNextButton).ToArray()));
-            body.Children.Add(flow);
+            resultBody.Children.Add(flow);
         }
 
-        return Ui.Card(body, 14);
+        return Ui.Card(resultBody, 14);
     }
 
     private Button BuildNextButton(ToolSpec target)
