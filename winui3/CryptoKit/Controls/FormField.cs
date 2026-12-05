@@ -33,9 +33,14 @@ public sealed class FormField
     public string ValueText => Spec.Kind switch
     {
         FieldKind.Bool => _toggle?.IsOn == true ? "true" : "false",
-        FieldKind.Combo => _combo?.SelectedItem?.ToString() ?? Spec.Default,
+        FieldKind.Combo => SelectedOption,
         _ => (_text?.Text ?? Spec.Default).Trim(),
     };
+
+    private string SelectedOption
+        => _combo is { SelectedIndex: >= 0 } combo && combo.SelectedIndex < Spec.Options.Length
+            ? Spec.Options[combo.SelectedIndex]
+            : Spec.Default;
 
     public FrameworkElement Build()
     {
@@ -62,7 +67,8 @@ public sealed class FormField
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     MinWidth = 140,
                 };
-                foreach (var option in Spec.Options) _combo.Items.Add(option);
+                for (var i = 0; i < Spec.Options.Length; i++)
+                    _combo.Items.Add(i < Spec.DisplayOptions.Length ? Spec.DisplayOptions[i] : Spec.Options[i]);
                 var index = Array.IndexOf(Spec.Options, Spec.Default);
                 _combo.SelectedIndex = index >= 0 ? index : (Spec.Options.Length > 0 ? 0 : -1);
                 _combo.SelectionChanged += (_, __) => ValueChanged?.Invoke();
@@ -239,7 +245,7 @@ public sealed class FormField
                 return int.TryParse((_text?.Text ?? "").Trim(), out var i) ? i : 0;
 
             case FieldKind.Combo:
-                var selected = _combo?.SelectedItem?.ToString() ?? Spec.Default;
+                var selected = SelectedOption;
                 return Spec.Numeric
                     ? (int.TryParse(selected, out var n) ? n : 0)
                     : selected;

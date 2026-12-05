@@ -59,7 +59,12 @@ public sealed class ToolFamilyPage : Page
         }
 
         _host.Children.Add(intro);
-        Content = _host;
+        Content = new ScrollViewer
+        {
+            Content = _host,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
 
         var index = initialMethod is null ? 0 : Array.FindIndex(_tools, t => t.Method.Equals(initialMethod, StringComparison.OrdinalIgnoreCase));
         Show(_tools[index >= 0 ? index : 0]);

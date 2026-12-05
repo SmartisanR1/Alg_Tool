@@ -12,9 +12,8 @@ namespace CryptoKit.Controls;
 /// 一个引擎方法的工具面板。视觉参照 Windows 11 设置 / PowerToys：
 /// 页面标题 → 分组的设置行（左标签右控件）→ 执行按钮 → 结果卡片。
 ///
-/// 短控件（文本/数字/下拉/开关）用「左标签右控件」，长控件（Hex/多行/文件）
-/// 用「标签在上、编辑器占满」。字段支持条件显隐：报文以 plain 方式发送时，
-/// 证书参数整组折叠——只改 Visibility，不重建视觉树（重建会让控件换父级）。
+/// 短控件用「左标签右控件」，长控件用「标签在上、编辑器占满」。
+/// 表单内容按页面高度自然展开，长页面由外层工作区统一滚动。
 /// </summary>
 public sealed class ToolView : Grid
 {
@@ -117,7 +116,8 @@ public sealed class ToolView : Grid
         var visible = _fields.Where(f => f.Spec.Compact && IsVisible(f.Spec)).ToArray();
         foreach (var child in _compactFieldsGrid.Children)
             child.Visibility = Visibility.Collapsed;
-        var columns = UseCompactSymmetricLayout && width >= 380 ? 2 : 1;
+        var roomyKeyLayout = (_spec.Group is "pubkey" or "gm") && width >= 640;
+        var columns = (UseCompactSymmetricLayout && width >= 380) || roomyKeyLayout ? 2 : 1;
         while (_compactFieldsGrid.ColumnDefinitions.Count < columns)
             _compactFieldsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         while (_compactFieldsGrid.ColumnDefinitions.Count > columns)
@@ -148,16 +148,9 @@ public sealed class ToolView : Grid
         var input = new StackPanel { Spacing = 8 };
         input.Children.Add(BuildForm());
         input.Children.Add(_status);
-        var inputScroll = new ScrollViewer
-        {
-            Content = input,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            VerticalAlignment = VerticalAlignment.Stretch,
-        };
-        grid.Children.Add(inputScroll);
+        grid.Children.Add(input);
         var result = BuildResultCard();
-        result.VerticalAlignment = VerticalAlignment.Stretch;
+        result.VerticalAlignment = VerticalAlignment.Top;
         Grid.SetColumn(result, 1);
         grid.Children.Add(result);
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -168,7 +161,6 @@ public sealed class ToolView : Grid
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        UpdateCompactFieldLayout(e.NewSize.Width * 0.5);
         if (Children.Count < 2 || Children[1] is not Grid grid || grid.Tag is not WorkspaceComplexity complexity || grid.Children.Count < 2 || grid.Children[1] is not FrameworkElement result) return;
         var required = complexity switch
         {
@@ -176,9 +168,13 @@ public sealed class ToolView : Grid
             WorkspaceComplexity.Standard => 820,
             _ => 1020,
         };
+        var hasCompactFields = _fields.Any(f => f.Spec.Compact);
         if (UseCompactSymmetricLayout && complexity == WorkspaceComplexity.Standard)
-            required = 760;
+            required = hasCompactFields ? 760 : 1180;
+        if ((_spec.Group is "pubkey" or "gm") && !UseCompactSymmetricLayout)
+            required = 1180;
         var wide = e.NewSize.Width >= required;
+        UpdateCompactFieldLayout(e.NewSize.Width * (wide ? 0.5 : 1));
         if (wide)
         {
             grid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
@@ -307,17 +303,8 @@ public sealed class ToolView : Grid
         left.Children.Add(Ui.LinkButton("清空", (_, __) => Reset()));
         left.Children.Add(_progress);
 
-        var hint = Ui.Hint("Ctrl + Enter 执行 · Ctrl + Shift + C 复制结果");
-        hint.VerticalAlignment = VerticalAlignment.Center;
-        hint.TextWrapping = TextWrapping.NoWrap;
-
-        var grid = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 4, 0, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(left);
-        Grid.SetColumn(hint, 1);
-        grid.Children.Add(hint);
-        return grid;
+        left.Margin = new Thickness(0, 4, 0, 0);
+        return left;
     }
 
     private bool IsController(string fieldName)
@@ -365,17 +352,19 @@ public sealed class ToolView : Grid
         {
             control.MinWidth = 0;
             control.HorizontalAlignment = HorizontalAlignment.Stretch;
+            var compactContent = new StackPanel { Spacing = 4 };
+            compactContent.Children.Add(new TextBlock
+            {
+                Text = label,
+                FontSize = UseCompactSymmetricLayout ? 12 : 14,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            if (!string.IsNullOrEmpty(spec.Hint))
+                compactContent.Children.Add(Ui.Hint(spec.Hint));
+            compactContent.Children.Add(control);
             return new Border
             {
-                Child = new StackPanel
-                {
-                    Spacing = 4,
-                    Children =
-                    {
-                        new TextBlock { Text = label, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis },
-                        control,
-                    },
-                },
+                Child = compactContent,
                 Padding = UseCompactSymmetricLayout ? new Thickness(4, 2, 4, 2) : new Thickness(8, 7, 8, 7),
             };
         }
@@ -458,6 +447,7 @@ public sealed class ToolView : Grid
             var historyScroll = new ScrollViewer
             {
                 Content = _hashHistoryRows,
+                Height = 180,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             };

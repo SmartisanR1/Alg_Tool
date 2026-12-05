@@ -275,10 +275,10 @@ public sealed class ResultPanel : StackPanel
             ? value[..limit] + $"\n…（已截断，完整内容请点「复制」，共 {value.Length} 字符）"
             : value;
 
-        var lines = Math.Min(9, Math.Max(1, preview.Count(c => c == '\n') + 1));
+        var lines = Math.Min(8, Math.Max(1, preview.Count(c => c == '\n') + 1));
         var viewport = new ScrollViewer
         {
-            Height = Math.Min(320, 44 + lines * 19),
+            Height = 38 + lines * 18,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = new TextBlock { Text = preview },

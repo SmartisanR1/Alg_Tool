@@ -33,6 +33,7 @@ public sealed class FieldSpec
     public FieldKind Kind { get; init; } = FieldKind.Text;
     public string Default { get; init; } = "";
     public string[] Options { get; init; } = Array.Empty<string>();
+    public string[] DisplayOptions { get; private set; } = Array.Empty<string>();
     public string Hint { get; init; } = "";
     public int Rows { get; init; } = 4;
     /// <summary>Hex 字段默认是否以「文本」模式输入（自动 UTF-8 转 Hex）。</summary>
@@ -64,9 +65,16 @@ public sealed class FieldSpec
     {
         Name = Name, Label = Label, Kind = Kind, Default = Default, Options = Options,
         Hint = Hint, Rows = Rows, TextDefault = TextDefault, HexOnly = HexOnly,
-        Save = Save, Numeric = Numeric, Compact = true, Section = Section,
+        Save = Save, Numeric = Numeric, Compact = true, Section = Section, DisplayOptions = DisplayOptions,
         ShowWhenField = ShowWhenField, ShowWhenValues = ShowWhenValues,
     };
+
+    /// <summary>为协议值指定易读的界面名称；提交给引擎的仍是 Options 中的原值。</summary>
+    public FieldSpec WithLabels(params string[] labels)
+    {
+        DisplayOptions = labels;
+        return this;
+    }
 
     /// <summary>
     /// 条件显示：只有 <paramref name="field"/> 取到指定值之一时才出现。

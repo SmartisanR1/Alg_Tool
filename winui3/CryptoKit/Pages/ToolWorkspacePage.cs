@@ -18,8 +18,13 @@ public sealed class ToolWorkspacePage : Page
     {
         _view = new ToolView(spec, engine, sendTo);
         _view.HorizontalAlignment = HorizontalAlignment.Stretch;
-        _view.Margin = new Thickness(20, 16, 20, 20);
-        Content = _view;
+        Content = new ScrollViewer
+        {
+            Content = _view,
+            Padding = new Thickness(20, 16, 20, 20),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
     }
 
     /// <summary>把上一步结果按字段名填入本工具参数。</summary>
