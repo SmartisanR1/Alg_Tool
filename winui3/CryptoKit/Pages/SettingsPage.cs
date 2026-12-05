@@ -8,7 +8,7 @@ using Windows.System;
 namespace CryptoKit.Pages;
 
 /// <summary>
-/// 设置 · 关于：引擎状态与重启、调用日志、版本信息、主题、安全说明与相关文件。
+/// 设置 · 关于：引擎状态与重启、调用日志、版本信息、安全说明与相关文件。
 /// 日志只记录方法名/耗时/成败，不记录任何请求体或密钥。
 /// 版式沿用工具页：页面标题 → 分组标题 → 设置卡片。
 /// </summary>
@@ -16,8 +16,6 @@ public sealed class SettingsPage : Page
 {
     private readonly EngineClient _engine;
     private readonly AppSettings _settings;
-    private readonly Action<ElementTheme> _applyTheme;
-    private readonly ComboBox _themePicker;
 
     private readonly TextBlock _engineState;
     private readonly TextBlock _engineDetail;
@@ -25,22 +23,10 @@ public sealed class SettingsPage : Page
     private readonly ListView _logList = new();
     private readonly InfoBar _notice;
 
-    public SettingsPage(EngineClient engine, AppSettings settings, Action<ElementTheme> applyTheme)
+    public SettingsPage(EngineClient engine, AppSettings settings)
     {
         _engine = engine;
         _settings = settings;
-        _applyTheme = applyTheme;
-        _themePicker = new ComboBox { MinWidth = 160, HorizontalAlignment = HorizontalAlignment.Right };
-        _themePicker.Items.Add("跟随系统");
-        _themePicker.Items.Add("浅色");
-        _themePicker.Items.Add("深色");
-        _themePicker.SelectedIndex = settings.Theme switch
-        {
-            ElementTheme.Light => 1,
-            ElementTheme.Dark => 2,
-            _ => 0,
-        };
-        _themePicker.SelectionChanged += OnThemeChanged;
 
         _engineState = Ui.Text("检测中…", 14);
         _engineDetail = Ui.Hint("");
@@ -79,7 +65,6 @@ public sealed class SettingsPage : Page
             "\uE713"));
         root.Children.Add(head);
 
-        root.Children.Add(BuildGroup("外观", BuildAppearanceCard()));
         root.Children.Add(BuildGroup("运行状态", BuildEngineCard()));
         root.Children.Add(BuildGroup("调用日志", BuildLogCard()));
         root.Children.Add(BuildGroup("安全说明", BuildSecurityCard()));
@@ -87,24 +72,6 @@ public sealed class SettingsPage : Page
         root.Children.Add(_notice);
 
         return root;
-    }
-
-    private FrameworkElement BuildAppearanceCard()
-    {
-        var row = Ui.SettingRow("应用主题", "跟随 Windows 设置，或为 CryptoKit 单独选择浅色或深色。", _themePicker);
-        return Ui.Card(row);
-    }
-
-    private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
-    {
-        _settings.Theme = _themePicker.SelectedIndex switch
-        {
-            1 => ElementTheme.Light,
-            2 => ElementTheme.Dark,
-            _ => ElementTheme.Default,
-        };
-        _applyTheme(_settings.Theme);
-        _settings.Save();
     }
 
     private static FrameworkElement BuildGroup(string title, UIElement content)

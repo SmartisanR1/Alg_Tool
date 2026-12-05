@@ -12,7 +12,7 @@ public sealed class ToolFamilyPage : Page
     private readonly EngineClient _engine;
     private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
     private readonly StackPanel _operationBar = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-    private readonly StackPanel _host = new() { Spacing = 8 };
+    private readonly Grid _host = new();
     private readonly Dictionary<string, ToolView> _views = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Button> _operationButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly ToolSpec[] _tools;
@@ -35,6 +35,10 @@ public sealed class ToolFamilyPage : Page
             _tools = new[] { encrypt };
         }
 
+        _host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _host.Margin = new Thickness(16, 12, 16, 16);
+
         var intro = new StackPanel { Spacing = 6 };
         if (_pairedOperation is null && _tools.Length > 1)
         {
@@ -55,13 +59,7 @@ public sealed class ToolFamilyPage : Page
         }
 
         _host.Children.Add(intro);
-        Content = new ScrollViewer
-        {
-            Content = _host,
-            Padding = new Thickness(16, 12, 16, 16),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        };
+        Content = _host;
 
         var index = initialMethod is null ? 0 : Array.FindIndex(_tools, t => t.Method.Equals(initialMethod, StringComparison.OrdinalIgnoreCase));
         Show(_tools[index >= 0 ? index : 0]);
@@ -91,7 +89,8 @@ public sealed class ToolFamilyPage : Page
             _views[spec.Method] = view;
             if (_pairedOperation is not null) _pairedView = view;
         }
-        foreach (var child in _host.Children.Skip(1).ToArray()) _host.Children.Remove(child);
+        foreach (var child in _host.Children.Where(c => Grid.GetRow(c) == 1).ToArray()) _host.Children.Remove(child);
+        Grid.SetRow(view, 1);
         _host.Children.Add(view);
         _currentView = view;
         foreach (var (method, button) in _operationButtons)

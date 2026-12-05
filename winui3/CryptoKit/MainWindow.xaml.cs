@@ -14,7 +14,7 @@ using System.Runtime.InteropServices;
 namespace CryptoKit;
 
 /// <summary>
-/// 主窗口：WinUI3 原生 Mica 后层 + 延伸标题栏 + 分组 NavigationView。
+/// 主窗口：WinUI3 原生标题栏 + 分组 NavigationView。
 ///
 /// 导航项由 ToolCatalog.Groups 生成；页面按 Tag 缓存，切页不丢输入与结果。
 /// 关闭时保存设置并释放引擎进程，不残留任何临时文件。
@@ -32,8 +32,8 @@ public sealed partial class MainWindow : Window
         _settings = settings;
         InitializeComponent();
 
-        // Apply the user's saved theme to the whole navigation tree.
-        ThemeService.Apply(_settings.Theme, RootGrid);
+        // Keep the entire workspace in the requested light appearance.
+        ThemeService.Apply(ElementTheme.Light, RootGrid);
 
         Title = "CryptoKit";
 
@@ -46,6 +46,10 @@ public sealed partial class MainWindow : Window
             titleBar.IconShowOptions = IconShowOptions.ShowIconAndSystemMenu;
             AppWindow.SetIcon("Assets/appicon.ico");
             ExtendsContentIntoTitleBar = false;
+            var white = Windows.UI.Color.FromArgb(255, 255, 255, 255);
+            titleBar.BackgroundColor = white;
+            titleBar.ButtonBackgroundColor = white;
+            titleBar.ButtonInactiveBackgroundColor = white;
         }
         catch { /* packaged icon may be unavailable during development */ }
 
@@ -79,15 +83,25 @@ public sealed partial class MainWindow : Window
         Closed += OnClosed;
         _engine.Crashed += OnEngineCrashed;
 
-        _navigating = true;
-        try { BuildNavigation(); }
-        finally { _navigating = false; }
+        // Build the first useful page immediately, then populate the larger navigation tree
+        // after the window has rendered so startup stays responsive.
+        var packetPage = CreatePage("tool:SendPacket");
+        _pages["tool:SendPacket"] = packetPage;
+        ContentFrame.Content = packetPage;
+        RootGrid.Loaded += OnRootLoaded;
+    }
 
-        WireShortcuts();
-
-        // 启动后先显示分类入口，用户可从算法分组中选择具体工具。
-        var firstGroup = ToolCatalog.Groups.FirstOrDefault();
-        Navigate(firstGroup is null ? "settings" : $"group:{firstGroup.Tag}");
+    private void OnRootLoaded(object sender, RoutedEventArgs e)
+    {
+        RootGrid.Loaded -= OnRootLoaded;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            _navigating = true;
+            try { BuildNavigation(); }
+            finally { _navigating = false; }
+            SyncNavSelection("tool:SendPacket");
+            WireShortcuts();
+        });
     }
 
     // ── 导航 ──────────────────────────────────────────────────────────
@@ -152,7 +166,7 @@ public sealed partial class MainWindow : Window
             => new ToolGroupPage(group, ToolFamilies.ByGroup(group.Tag), OpenToolFamily),
         _ when tag.StartsWith("family:", StringComparison.Ordinal) && ToolFamilies.Find(tag[7..]) is { } family
             => new ToolFamilyPage(family, _engine, SendTo),
-        "settings" => new SettingsPage(_engine, _settings, theme => ThemeService.Apply(theme, RootGrid)),
+        "settings" => new SettingsPage(_engine, _settings),
         _ when tag.StartsWith("tool:", StringComparison.Ordinal) && ToolCatalog.Find(tag[5..]) is { } spec
             => new ToolWorkspacePage(spec, _engine, SendTo),
         _ => new PlaceholderPage(TitleFor(tag)),

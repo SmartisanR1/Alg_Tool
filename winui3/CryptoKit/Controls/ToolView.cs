@@ -16,7 +16,7 @@ namespace CryptoKit.Controls;
 /// 用「标签在上、编辑器占满」。字段支持条件显隐：报文以 plain 方式发送时，
 /// 证书参数整组折叠——只改 Visibility，不重建视觉树（重建会让控件换父级）。
 /// </summary>
-public sealed class ToolView : StackPanel
+public sealed class ToolView : Grid
 {
     /// <summary>一组字段（同一 Section），标题与行容器一起显隐。</summary>
     private sealed class FieldGroup
@@ -41,11 +41,15 @@ public sealed class ToolView : StackPanel
     private readonly ProgressRing _progress;
     private readonly InfoBar _status;
     private readonly ResultPanel _results;
+    private readonly StackPanel _hashHistoryRows = new() { Spacing = 8 };
+    private readonly Queue<(string Algorithm, DateTime Time, string Digest)> _hashHistory = new();
 
     private string _lastPrimary = "";
     private readonly Dictionary<string, string> _lastResultFields = new(StringComparer.OrdinalIgnoreCase);
     private bool _busy;
-    private bool UseCompactSymmetricLayout => _spec.Group is "symmetric" or "finance";
+    private bool UseCompactSymmetricLayout => _spec.Group is "symmetric" or "finance"
+        || _spec.Method.StartsWith("SM4", StringComparison.OrdinalIgnoreCase)
+        || _spec.Method.StartsWith("ZUC", StringComparison.OrdinalIgnoreCase);
 
     public ToolSpec Spec => _spec;
 
@@ -62,9 +66,11 @@ public sealed class ToolView : StackPanel
         _engine = engine;
         _sendTo = sendTo;
 
-        Spacing = 10;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         SizeChanged += OnSizeChanged;
+
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         foreach (var fieldSpec in _spec.Fields)
             _fields.Add(new FormField(fieldSpec));
@@ -85,8 +91,10 @@ public sealed class ToolView : StackPanel
         _status = new InfoBar { IsOpen = false, IsClosable = true, Severity = InfoBarSeverity.Informational };
         _results = new ResultPanel();
 
-        Children.Add(BuildHeader());
+        var header = BuildHeader();
+        Children.Add(header);
         var workspace = BuildWorkspace();
+        Grid.SetRow(workspace, 1);
         Children.Add(workspace);
 
         // 依赖字段变化时只更新显隐，不动视觉树
@@ -109,7 +117,7 @@ public sealed class ToolView : StackPanel
         var visible = _fields.Where(f => f.Spec.Compact && IsVisible(f.Spec)).ToArray();
         foreach (var child in _compactFieldsGrid.Children)
             child.Visibility = Visibility.Collapsed;
-        var columns = !UseCompactSymmetricLayout || width < 600 ? 1 : 2;
+        var columns = UseCompactSymmetricLayout && width >= 380 ? 2 : 1;
         while (_compactFieldsGrid.ColumnDefinitions.Count < columns)
             _compactFieldsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         while (_compactFieldsGrid.ColumnDefinitions.Count > columns)
@@ -140,12 +148,19 @@ public sealed class ToolView : StackPanel
         var input = new StackPanel { Spacing = 8 };
         input.Children.Add(BuildForm());
         input.Children.Add(_status);
-        grid.Children.Add(input);
+        var inputScroll = new ScrollViewer
+        {
+            Content = input,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        grid.Children.Add(inputScroll);
         var result = BuildResultCard();
+        result.VerticalAlignment = VerticalAlignment.Stretch;
         Grid.SetColumn(result, 1);
         grid.Children.Add(result);
-        result.MaxWidth = complexity == WorkspaceComplexity.Compact ? 720 : double.PositiveInfinity;
-        input.MaxWidth = complexity == WorkspaceComplexity.Compact ? 720 : double.PositiveInfinity;
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         return grid;
     }
 
@@ -153,7 +168,7 @@ public sealed class ToolView : StackPanel
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        UpdateCompactFieldLayout(e.NewSize.Width * (UseCompactSymmetricLayout ? 0.5 : 1));
+        UpdateCompactFieldLayout(e.NewSize.Width * 0.5);
         if (Children.Count < 2 || Children[1] is not Grid grid || grid.Tag is not WorkspaceComplexity complexity || grid.Children.Count < 2 || grid.Children[1] is not FrameworkElement result) return;
         var required = complexity switch
         {
@@ -161,12 +176,15 @@ public sealed class ToolView : StackPanel
             WorkspaceComplexity.Standard => 820,
             _ => 1020,
         };
+        if (UseCompactSymmetricLayout && complexity == WorkspaceComplexity.Standard)
+            required = 760;
         var wide = e.NewSize.Width >= required;
         if (wide)
         {
             grid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
             grid.ColumnDefinitions[1].Width = new GridLength(1, GridUnitType.Star);
             grid.RowDefinitions.Clear();
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             Grid.SetColumn(result, 1);
             Grid.SetRow(result, 0);
             grid.ColumnSpacing = complexity == WorkspaceComplexity.Compact ? 12 : 16;
@@ -176,12 +194,12 @@ public sealed class ToolView : StackPanel
             grid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
             grid.ColumnDefinitions[1].Width = new GridLength(0);
             grid.RowDefinitions.Clear();
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.2, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             Grid.SetColumn(result, 0);
             Grid.SetRow(result, 1);
             grid.ColumnSpacing = 0;
             grid.RowSpacing = 20;
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
     }
 
@@ -238,7 +256,7 @@ public sealed class ToolView : StackPanel
                     compactGrid.Children.Add(row);
                 }
                 _compactFieldsGrid = compactGrid;
-                UpdateCompactFieldLayout(UseCompactSymmetricLayout ? 500 : 1000);
+                UpdateCompactFieldLayout(500);
                 body.Children.Add(compactGrid);
             }
 
@@ -418,14 +436,38 @@ public sealed class ToolView : StackPanel
 
     private FrameworkElement BuildResultCard()
     {
-        var body = new StackPanel { Spacing = 14 };
-
         var header = Ui.Row(
             Ui.Styled(new TextBlock { Text = "结果" }, "CkCardTitle"),
             Ui.ButtonRow(
                 Ui.CopyButton(() => _lastPrimary, "复制结果"),
                 Ui.LinkButton("保存…", OnSaveResult)));
 
+        if (_spec.Method.Equals("Hash", StringComparison.OrdinalIgnoreCase))
+        {
+            var body = new Grid { RowSpacing = 12 };
+            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            body.Children.Add(header);
+            Grid.SetRow(_results, 1);
+            body.Children.Add(_results);
+            var historyHeader = Ui.SectionHeader("最近计算");
+            Grid.SetRow(historyHeader, 2);
+            body.Children.Add(historyHeader);
+            var historyScroll = new ScrollViewer
+            {
+                Content = _hashHistoryRows,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            };
+            Grid.SetRow(historyScroll, 3);
+            body.Children.Add(historyScroll);
+            _hashHistoryRows.Children.Add(Ui.Hint("执行摘要计算后，这里会保留最近 10 条结果。"));
+            return Ui.Card(body, 14);
+        }
+
+        var body = new StackPanel { Spacing = 14 };
         body.Children.Add(header);
         body.Children.Add(_results);
 
@@ -490,6 +532,8 @@ public sealed class ToolView : StackPanel
             _lastResultFields.Clear();
             foreach (var kv in fields) _lastResultFields[kv.Key] = kv.Value;
             _results.Show(element, _spec.ResultFields);
+            if (_spec.Method.Equals("Hash", StringComparison.OrdinalIgnoreCase))
+                AddHashHistory(_fields.FirstOrDefault(f => f.Spec.Name == "algorithm")?.ValueText ?? "Hash", _lastPrimary);
 
             // 成功不再插入提示条：结果卡片本身就是反馈，页面高度也不会跳动
             _status.IsOpen = false;
@@ -510,6 +554,38 @@ public sealed class ToolView : StackPanel
             _runButton.IsEnabled = true;
             _progress.IsActive = false;
             _progress.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void AddHashHistory(string algorithm, string digest)
+    {
+        if (string.IsNullOrWhiteSpace(digest)) return;
+        _hashHistory.Enqueue((algorithm, DateTime.Now, digest));
+        while (_hashHistory.Count > 10) _hashHistory.Dequeue();
+
+        _hashHistoryRows.Children.Clear();
+        foreach (var item in _hashHistory.Reverse())
+        {
+            var copy = Ui.LinkButton("复制", (_, _) => Ui.CopyToClipboard(item.Digest));
+            var row = new Grid { ColumnSpacing = 10 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var content = new StackPanel { Spacing = 4 };
+            content.Children.Add(Ui.Hint($"{item.Algorithm} · {item.Time:HH:mm:ss}"));
+            var value = new TextBlock
+            {
+                Text = item.Digest,
+                FontFamily = Ui.Mono,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                MaxHeight = 56,
+            };
+            content.Children.Add(value);
+            row.Children.Add(content);
+            Grid.SetColumn(copy, 1);
+            row.Children.Add(copy);
+            _hashHistoryRows.Children.Add(Ui.Inset(row, 8));
         }
     }
 
