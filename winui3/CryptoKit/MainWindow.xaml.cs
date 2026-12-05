@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
     private readonly EngineClient _engine;
     private readonly AppSettings _settings;
     private readonly Dictionary<string, object> _pages = new();
+    private readonly HashSet<string> _expandedGroups = new(StringComparer.Ordinal);
     private bool _navigating;
 
     public MainWindow(EngineClient engine, AppSettings settings)
@@ -36,6 +37,7 @@ public sealed partial class MainWindow : Window
         ThemeService.Apply(ElementTheme.Light, RootGrid);
 
         Title = "CryptoKit";
+        NavView.ItemInvoked += OnNavItemInvoked;
 
         RootGrid.Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorBaseBrush"];
 
@@ -120,6 +122,7 @@ public sealed partial class MainWindow : Window
         {
             var parent = NavItem(group.Title, $"group:{group.Tag}", group.Glyph);
             parent.SelectsOnInvoked = false;
+            parent.IsExpanded = _expandedGroups.Contains((string)parent.Tag);
             ToolTipService.SetToolTip(parent, group.Description);
             foreach (var family in ToolFamilies.ByGroup(group.Tag))
             {
@@ -146,6 +149,27 @@ public sealed partial class MainWindow : Window
         if (_navigating) return;
         if (args.SelectedItem is NavigationViewItem { Tag: string tag })
             Navigate(tag);
+    }
+
+    private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer is not NavigationViewItem { Tag: string tag }
+            || !tag.StartsWith("group:", StringComparison.Ordinal))
+            return;
+
+        if (!_expandedGroups.Add(tag))
+            _expandedGroups.Remove(tag);
+
+        // NavigationView may close the previously expanded group itself. Reapply our
+        // remembered set after its own invoke handling so multiple algorithm groups stay open.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            foreach (var item in NavView.MenuItems.OfType<NavigationViewItem>())
+            {
+                if (item.Tag is string groupTag && groupTag.StartsWith("group:", StringComparison.Ordinal))
+                    item.IsExpanded = _expandedGroups.Contains(groupTag);
+            }
+        });
     }
 
     private void Navigate(string tag)
@@ -201,6 +225,8 @@ public sealed partial class MainWindow : Window
                     child.IsSelected = selected;
                     if (!selected) continue;
                     top.IsExpanded = true;
+                    if (top.Tag is string groupTag && groupTag.StartsWith("group:", StringComparison.Ordinal))
+                        _expandedGroups.Add(groupTag);
                     NavView.SelectedItem = child;
                     return;
                 }

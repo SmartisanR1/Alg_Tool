@@ -11,7 +11,7 @@ public sealed class ToolFamilyPage : Page
 {
     private readonly EngineClient _engine;
     private readonly Action<ToolSpec, IReadOnlyDictionary<string, string>>? _sendTo;
-    private readonly StackPanel _operationBar = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly StackPanel _operationBar = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
     private readonly Grid _host = new();
     private readonly Dictionary<string, ToolView> _views = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Button> _operationButtons = new(StringComparer.OrdinalIgnoreCase);
@@ -37,6 +37,7 @@ public sealed class ToolFamilyPage : Page
 
         _host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _host.RowSpacing = 18;
         _host.Margin = new Thickness(16, 12, 16, 16);
 
         var intro = new StackPanel { Spacing = 6 };

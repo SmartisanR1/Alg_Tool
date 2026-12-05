@@ -66,6 +66,7 @@ public sealed class ToolView : Grid
         _sendTo = sendTo;
 
         HorizontalAlignment = HorizontalAlignment.Stretch;
+        RowSpacing = 18;
         SizeChanged += OnSizeChanged;
 
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -287,7 +288,7 @@ public sealed class ToolView : Grid
 
     private FrameworkElement BuildActions()
     {
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         if (_pairedSpec is not null)
         {
             var pairedButton = Ui.Button("解密", async (_, __) => { _pairedOperation = true; await RunAsync(); });

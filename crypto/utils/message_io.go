@@ -309,7 +309,7 @@ func resolvePacketPayload(req PacketIORequest) (io.Reader, int, error) {
 
 func decodePacketPayload(payload string, format string) ([]byte, error) {
 	switch format {
-	case "hex":
+	case "", "hex":
 		clean := strings.NewReplacer(" ", "", "\n", "", "\r", "", "\t", "", "0x", "", "0X", "").Replace(payload)
 		if clean == "" {
 			return nil, nil
@@ -386,7 +386,7 @@ func readPacketResponse(conn net.Conn, headerLen int) ([]byte, []byte, error) {
 
 func formatPacketResponse(data []byte, format string) string {
 	switch format {
-	case "hex":
+	case "", "hex":
 		return strings.ToUpper(hex.EncodeToString(data))
 	default:
 		if utf8.Valid(data) {
